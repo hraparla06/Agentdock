@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package agentdock.worker.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hraparla06/Agentdock/packages/protocol/proto/worker/v1;workerv1";
+
+service WorkerCoordinator {
+  rpc RegisterWorker(RegisterWorkerRequest) returns (RegisterWorkerResponse);
+  rpc ClaimTask(ClaimTaskRequest) returns (ClaimTaskResponse);
+  rpc RenewLease(RenewLeaseRequest) returns (RenewLeaseResponse);
+  rpc StartTask(StartTaskRequest) returns (StartTaskResponse);
+  rpc CompleteTask(CompleteTaskRequest) returns (CompleteTaskResponse);
+  rpc ReapExpired(ReapExpiredRequest) returns (ReapExpiredResponse);
+}
+
+// The coordinator scopes worker identity to the authenticated tenant.
+message RegisterWorkerRequest {
+  string worker_id = 1;
+  int32 capacity = 2;
+  repeated string capabilities = 3;
+}
+
+message RegisterWorkerResponse {
+  string worker_id = 1;
+}
+
+message ClaimTaskRequest {
+  string worker_id = 1;
+  int64 lease_duration_ms = 2;
+}
+
+// An absent lease means no eligible task was available.
+message ClaimTaskResponse {
+  Lease lease = 1;
+}
+
+message LeaseHandle {
+  string task_id = 1;
+  string worker_id = 2;
+  int64 attempt = 3;
+  int64 fence = 4;
+  int64 version = 5;
+}
+
+message Lease {
+  LeaseHandle handle = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message RenewLeaseRequest {
+  LeaseHandle handle = 1;
+  int64 lease_duration_ms = 2;
+}
+
+message RenewLeaseResponse {
+  Lease lease = 1;
+}
+
+message StartTaskRequest {
+  LeaseHandle handle = 1;
+}
+
+message StartTaskResponse {
+  Lease lease = 1;
+}
+
+enum CompletionOutcome {
+  COMPLETION_OUTCOME_UNSPECIFIED = 0;
+  COMPLETION_OUTCOME_SUCCEEDED = 1;
+  COMPLETION_OUTCOME_FAILED = 2;
+}
+
+message CompleteTaskRequest {
+  LeaseHandle handle = 1;
+  CompletionOutcome outcome = 2;
+}
+
+message CompleteTaskResponse {
+  int64 version = 1;
+}
+
+message ReapExpiredRequest {
+  int32 limit = 1;
+}
+
+message ReapExpiredResponse {
+  int32 reaped = 1;
+}

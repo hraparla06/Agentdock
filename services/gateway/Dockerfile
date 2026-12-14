@@ -1,6 +1,7 @@
 FROM golang:1.27.4-bookworm AS build
 WORKDIR /src
-COPY go.work ./
+COPY go.work* ./
+COPY packages/protocol/proto/ packages/protocol/proto/
 COPY services/gateway/ services/gateway/
 RUN CGO_ENABLED=0 go build -trimpath -o /out/agentdock ./services/gateway
 
