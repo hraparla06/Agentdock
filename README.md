@@ -2,9 +2,7 @@
 
 AgentDock runs AI workflows on your own machine. Define which tasks can run in parallel and which need to wait for another task. Workers can pick up eligible work from a saved checkpoint after a crash.
 
-[Run the demo](#run-the-demo) · [How it works](#how-it-works) · [Architecture](#architecture) · [Development](#development) · [Build progress](readme.progress.md)
-
-AgentDock is in active development. The local demo runs a four-task workflow against PostgreSQL. The detailed diagrams show the full design, including the planned dashboard, model adapters, and tool integrations.
+[Run the demo](#run-the-demo) · [How it works](#how-it-works) · [Architecture](#architecture) · [Development](#development)
 
 ## Run the demo
 
@@ -30,10 +28,9 @@ For workflows that call external tools, the design records intent before contact
 
 ## Architecture
 
-PostgreSQL owns run state, checkpoints, and leases. Event notifications wake workers. The Go coordinator grants leases and accepts results. The planned Python runtime handles agent execution, and the planned React dashboard displays runs and approvals.
+PostgreSQL owns run state, checkpoints, and leases. Event notifications wake workers. The Go coordinator grants leases and accepts results. The system design includes a Python runtime for agent execution and a React dashboard for runs and approvals.
 
-<details>
-<summary>Clients, API, and workflow engine</summary>
+### Clients, API, and workflow engine
 
 ```mermaid
 flowchart TB
@@ -70,10 +67,7 @@ flowchart TB
     DB -->|"Supplies persisted progress events"| API
 ```
 
-</details>
-
-<details>
-<summary>Workers, models, and tools</summary>
+### Workers, models, and tools
 
 ```mermaid
 flowchart TB
@@ -112,10 +106,7 @@ flowchart TB
     Sandboxes -->|"Returns scoped artifacts"| Artifacts
 ```
 
-</details>
-
-<details>
-<summary>Approvals and external actions</summary>
+### Approvals and external actions
 
 ```mermaid
 flowchart TB
@@ -144,8 +135,6 @@ flowchart TB
     Verify -->|"Provider outcome verified"| Result
     Verify -->|"Outcome still uncertain"| Reconcile
 ```
-
-</details>
 
 See the [full architecture and execution flows](docs/diagrams/target-architecture.md) for recovery, delegation, and service boundaries.
 
