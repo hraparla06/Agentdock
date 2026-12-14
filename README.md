@@ -1,59 +1,39 @@
 # AgentDock
 
-**Run durable AI workflows on your own infrastructure.**
+AgentDock runs AI workflows on your own machine. Define which tasks can run in parallel and which need to wait for another task. Workers can pick up eligible work from a saved checkpoint after a crash.
 
-AgentDock is a local-first platform for building, scheduling, and operating AI agents. Define a workflow as a graph, run independent steps in parallel, and inspect each run from the React dashboard, Go CLI, or Python SDK. Workflows can use local models, search stored knowledge, run browser or code tasks in isolated workers, and request approval before an external action.
+[Run the demo](#run-the-demo) · [How it works](#how-it-works) · [Architecture](#architecture) · [Development](#development) · [Build progress](readme.progress.md)
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [Reliability and security](#reliability-and-security) · [Development](#development)
+AgentDock is in active development. The local demo runs a four-task workflow against PostgreSQL. The detailed diagrams show the full design, including the planned dashboard, model adapters, and tool integrations.
 
-## What you can build
+## Run the demo
 
-| Use case | How it works |
-| --- | --- |
-| Scheduled research brief | A schedule starts research and analysis agents, joins their outputs, and stores the finished report as an artifact. |
-| Engineering investigation | A workflow runs log analysis and isolated code checks in parallel, then collects their findings for review. |
-| Approval-gated automation | An agent prepares an API action and pauses for approval. On resume, the tool gateway revalidates the proposed action before invoking the provider. |
-
-The workflow engine manages dependencies, task state, retries, timers, and cancellation. Workers can resume eligible tasks from committed checkpoints. Models and integrations plug in through gateways, with a deterministic fixture path that runs without API keys or model downloads.
-
-## Quick start
-
-Install Docker with Compose v2 and Make. Start the core stack from the repository root.
+You’ll need Docker with Compose v2 and Make.
 
 ```sh
 git clone https://github.com/hraparla06/Agentdock.git
 cd Agentdock
-make up
-curl -fsS http://127.0.0.1:8080/readyz
-```
-
-Run the fixture workflow to see parallel branches converge and the completed run survive a PostgreSQL restart.
-
-```sh
 make demo
 ```
 
-To submit the same workflow through the API, register the example definition and start the fixture workers.
+The demo starts PostgreSQL and two fixture workers. The first task fans out into two branches, and a fourth task waits for both to finish. The demo then restarts PostgreSQL and checks that the completed run is still there. It needs no model downloads or API keys.
 
-```sh
-curl -fsS -H 'Content-Type: application/json' \
-  --data-binary @examples/fixture-diamond.json \
-  http://127.0.0.1:8080/v1/workflows
+To keep the local stack running, use `make up`. See the [workflow guide](docs/operations/workflow-graphs.md) for a runnable API example.
 
-docker compose --profile core --profile workers up -d --scale fixture-worker=2 fixture-worker
+## How it works
 
-curl -fsS -H 'Content-Type: application/json' -H 'Idempotency-Key: diamond-1' \
-  --data '{"workflow_version":1,"inputs":{}}' \
-  http://127.0.0.1:8080/v1/workflows/smoke/runs
-```
+1. **Submit a workflow.** The engine pins the definition version and saves the task graph in one PostgreSQL transaction. Replaying the same request with the same idempotency key returns the original run.
+2. **Claim and run tasks.** Workers claim eligible tasks under a time-limited lease. Each claim gets a new fencing token, so an old worker can’t commit a result after losing its lease.
+3. **Save progress and release dependencies.** Committing a result makes dependent tasks eligible. A replacement worker can resume replay-safe work from the last committed checkpoint.
 
-Inspect the returned run ID at `GET /v1/runs/{id}`. Reusing the same idempotency key and request returns the same run. To stop the local stack, run `docker compose --profile core --profile workers down`.
+For workflows that call external tools, the design records intent before contacting a provider. If a call’s outcome is uncertain, the tool gateway checks whether the provider can verify it or whether the action needs review.
 
 ## Architecture
 
-The diagrams show logical components. Several Go components can share a process. PostgreSQL holds authoritative execution state, and the event transport carries wake-up notifications.
+PostgreSQL owns run state, checkpoints, and leases. Event notifications wake workers. The Go coordinator grants leases and accepts results. The planned Python runtime handles agent execution, and the planned React dashboard displays runs and approvals.
 
-### Application, API, and workflow control plane
+<details>
+<summary>Clients, API, and workflow engine</summary>
 
 ```mermaid
 flowchart TB
@@ -90,7 +70,10 @@ flowchart TB
     DB -->|"Supplies persisted progress events"| API
 ```
 
-### Workers, agent runtime, and integrations
+</details>
+
+<details>
+<summary>Workers, models, and tools</summary>
 
 ```mermaid
 flowchart TB
@@ -129,7 +112,10 @@ flowchart TB
     Sandboxes -->|"Returns scoped artifacts"| Artifacts
 ```
 
-### Policy, approval, and external call recovery
+</details>
+
+<details>
+<summary>Approvals and external actions</summary>
 
 ```mermaid
 flowchart TB
@@ -159,56 +145,17 @@ flowchart TB
     Verify -->|"Outcome still uncertain"| Reconcile
 ```
 
-## Reliability and security
+</details>
 
-| Mechanism | Guarantee |
-| --- | --- |
-| Version-pinned DAGs | Each run uses a fixed definition. A join becomes runnable after its required prerequisites succeed. |
-| Leases and fencing | A worker commits with the current attempt, version, and fence. Expired or stale tokens are rejected. |
-| Checkpoints and recovery | A replacement worker can resume eligible work from committed progress. Wake times and retry state survive restarts. |
-| Transactional outbox | State updates and their events commit together. A relay delivers notifications from the outbox. |
-| Operation ledger | Connectors record intent before an external call. Uncertain outcomes require provider verification, a safe retry, or reconciliation. |
-| Tenant and capability boundaries | Identity scopes requests. Tool policies, approvals, and sandbox isolation constrain what workers can do. |
-
-Local mode binds to loopback. Server deployments use OIDC and tenant-scoped authorization. The trusted supervisor holds worker credentials. Browser and code payloads run in isolated environments with scoped access.
-
-## Technology stack
-
-| Layer | Technology |
-| --- | --- |
-| Control plane and worker coordination | Go, REST/OpenAPI, SSE, gRPC/Protobuf |
-| Agent runtime and integrations | Python, MCP, OAuth, Playwright |
-| Dashboard | TypeScript, React, Vite |
-| Durable state and retrieval | PostgreSQL, full-text search, pgvector |
-| Models | Ollama, llama.cpp, deterministic fixtures, optional remote adapters |
-| Deployment and observability | Docker Compose, Kubernetes, OpenTelemetry, Prometheus, Grafana |
+See the [full architecture and execution flows](docs/diagrams/target-architecture.md) for recovery, delegation, and service boundaries.
 
 ## Development
 
-Local Go builds use the version pinned in [go.work](go.work). The live tests require a running Docker daemon.
-
-```sh
-make ci              # Build, vet, unit tests, and Compose validation
-make test-race       # Run Go tests with the race detector
-make test-e2e        # Run the PostgreSQL and fixture worker suite
-make demo-recovery   # Exercise checkpoint, retry, timer, and cancellation paths
-```
-
-| Path | Contents |
+| Command | What it runs |
 | --- | --- |
-| [`services/gateway/`](services/gateway/) | HTTP API, workflow compilation, PostgreSQL access, and worker coordination |
-| [`services/agent-runtime/`](services/agent-runtime/) | Python agent runtime |
-| [`packages/protocol/`](packages/protocol/) | OpenAPI and Protobuf contracts |
-| [`migrations/`](migrations/) | Versioned PostgreSQL schema and functions |
-| [`examples/`](examples/) | Runnable workflow definitions |
-| [`docs/`](docs/) | Architecture decisions, operations, and benchmark methodology |
+| `make ci` | Compose validation, Go build, vet, and unit tests |
+| `make test-race` | Go tests with the race detector |
+| `make test-e2e` | Live PostgreSQL tests and the fixture workflow |
+| `make demo-recovery` | Recovery checks for checkpoints, retries, timers, and cancellation |
 
-## Benchmarks and operations
-
-The broker benchmark compares PostgreSQL-only delivery, NATS JetStream, and Kafka under equivalent workloads. The [benchmark methodology](docs/benchmarks/methodology.md) defines the measurements, including throughput, queue latency, and resource usage.
-
-- [Target architecture and execution flows](docs/diagrams/target-architecture.md)
-- [Workflow graphs](docs/operations/workflow-graphs.md)
-- [Worker leases](docs/operations/worker-leases.md)
-- [Execution recovery](docs/operations/execution-recovery.md)
-- [Security](SECURITY.md)
+Start with [gateway code](services/gateway/), [protocol contracts](packages/protocol/), or [database migrations](migrations/). The operations docs cover [workflow graphs](docs/operations/workflow-graphs.md), [worker leases](docs/operations/worker-leases.md), and [execution recovery](docs/operations/execution-recovery.md). See [security](SECURITY.md) for deployment boundaries.
