@@ -1,0 +1,82 @@
+openapi: 3.1.0
+info:
+  title: AgentDock local execution API
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /v1/workflows:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id, definition]
+              properties:
+                id: {type: string, pattern: '^[a-z][a-z0-9_-]{0,63}$'}
+                definition: {type: object}
+      responses:
+        '201': {description: Registered workflow and its initial version}
+        '400': {description: Invalid request}
+        '403': {description: Local access required}
+        '409': {description: Workflow already exists}
+        '503': {description: Storage unavailable}
+  /v1/workflows/{id}/runs:
+    post:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9._~-]{1,128}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [workflow_version, inputs]
+              properties:
+                workflow_version: {type: integer, minimum: 1, maximum: 2147483647}
+                inputs: {type: object}
+      responses:
+        '200':
+          description: Saved run, or the same run on an idempotent replay
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Run'}
+        '400': {description: Invalid request}
+        '403': {description: Local access required}
+        '404': {description: Workflow version not found}
+        '409': {description: Idempotency key reused with a different request}
+        '503': {description: Storage unavailable}
+  /v1/runs/{id}:
+    get:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Run
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Run'}
+        '400': {description: Invalid run identifier}
+        '403': {description: Local access required}
+        '404': {description: Run not found}
+        '503': {description: Storage unavailable}
+components:
+  schemas:
+    Run:
+      type: object
+      required: [id, workflow_id, workflow_version, state, inputs, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        workflow_id: {type: string}
+        workflow_version: {type: integer}
+        state: {enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELED]}
+        inputs: {type: object}
+        created_at: {type: string, format: date-time}

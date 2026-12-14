@@ -50,8 +50,33 @@ rows=$(compose exec -T postgres psql -X -Atq -v ON_ERROR_STOP=1 -U agentdock \
     -d agentdock -c "SELECT count(*) FROM agentdock.schema_migrations WHERE version = '0001'")
 [ "$rows" = 1 ]
 
+compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U agentdock \
+    -d agentdock < tests/integration/execution_constraints.sql
+docker build --target integration --tag agentdock-integration:local \
+    --file services/gateway/Dockerfile .
+docker run --rm --network "${COMPOSE_PROJECT_NAME}_default" \
+    --env 'AGENTDOCK_TEST_DATABASE_URL=postgresql://agentdock:agentdock-local@postgres:5432/agentdock?sslmode=disable' \
+    agentdock-integration:local -test.run '^TestExecutionStorageIntegration$' -test.v
+
+curl -fsS --max-time 5 -H 'Content-Type: application/json' \
+    --data '{"id":"smoke","definition":{}}' "http://$gateway/v1/workflows" >/dev/null
+submit() {
+    curl "$@" --max-time 5 -H 'Content-Type: application/json' -H 'Idempotency-Key: smoke' \
+        --data "$request" "http://$gateway/v1/workflows/smoke/runs"
+}
+request='{"workflow_version":1,"inputs":{"value":1}}'
+first=$(submit -fsS)
+[ "$(submit -fsS)" = "$first" ]
+request='{"workflow_version":1,"inputs":{"value":2}}'
+[ "$(submit -s -o /dev/null -w '%{http_code}')" = 409 ]
+run=$(compose exec -T postgres psql -X -Atq -v ON_ERROR_STOP=1 -U agentdock \
+    -d agentdock -c "SELECT id FROM agentdock.workflow_runs WHERE tenant_id='local' AND workflow_id='smoke'")
+[ -n "$run" ]
+
 compose stop postgres
 wait_for_status readyz 503
 wait_for_status healthz 200
 compose start postgres
 wait_for_status readyz 200
+[ "$(curl -fsS --max-time 5 "http://$gateway/v1/runs/$run")" = "$first" ]
+printf 'Run survived the PostgreSQL restart\n'

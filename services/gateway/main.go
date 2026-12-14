@@ -41,9 +41,13 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	if err != nil {
 		return fmt.Errorf("start gateway: %w", err)
 	}
+	mux := http.NewServeMux()
+	mux.Handle("/", newHealthHandler(cfg.db.PingContext, time.Second))
+	registerRunRoutes(mux, cfg.db)
 	server := &http.Server{
-		Handler:           newHealthHandler(cfg.db.PingContext, time.Second),
+		Handler:           mux,
 		ReadHeaderTimeout: 3 * time.Second,
+		ReadTimeout:       5 * time.Second,
 		WriteTimeout:      5 * time.Second,
 		IdleTimeout:       30 * time.Second,
 	}
