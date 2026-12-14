@@ -54,6 +54,9 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	mux := http.NewServeMux()
 	mux.Handle("/", newHealthHandler(cfg.db.PingContext, time.Second))
 	registerRunRoutes(mux, cfg.db)
+	registerScheduleRoutes(mux, cfg.db)
+	registerTriggerRoutes(mux, cfg.db, []byte(getenv("AGENTDOCK_WEBHOOK_SECRET")))
+	go runScheduleLoop(ctx, cfg.db)
 	server := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 3 * time.Second,

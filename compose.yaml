@@ -8,6 +8,7 @@ x-service: &service
     AGENTDOCK_DATABASE_URL: postgresql://agentdock:agentdock-local@postgres:5432/agentdock?sslmode=disable
     AGENTDOCK_LISTEN_ADDR: 0.0.0.0:8080
     AGENTDOCK_ALLOW_NON_LOOPBACK: "true"
+    AGENTDOCK_WEBHOOK_SECRET: "${AGENTDOCK_WEBHOOK_SECRET:-}"
   read_only: true
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
