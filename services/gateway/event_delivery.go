@@ -55,8 +55,8 @@ func consumeWake(ctx context.Context, db database, delivery *eventDelivery, wake
 	return delivery.ack(ctx)
 }
 
-func eventBrokerLoop(ctx context.Context, endpoint string, step func(context.Context, *eventBroker) (bool, error)) {
-	var broker *eventBroker
+func eventBrokerLoop(ctx context.Context, db database, backend, endpoint string, consume bool, step func(context.Context, eventTransport) (bool, error)) {
+	var broker eventTransport
 	defer func() {
 		if broker != nil {
 			broker.Close()
@@ -66,7 +66,11 @@ func eventBrokerLoop(ctx context.Context, endpoint string, step func(context.Con
 		op, cancel := context.WithTimeout(ctx, 8*time.Second)
 		var err error
 		if broker == nil {
-			broker, err = openEventBroker(op, endpoint)
+			if backend == "kafka" && !consume {
+				broker, err = newKafkaTransport(endpoint)
+			} else {
+				broker, err = openConfiguredTransport(op, db, backend, endpoint)
+			}
 		}
 		worked := false
 		if err == nil {
@@ -90,14 +94,14 @@ func eventBrokerLoop(ctx context.Context, endpoint string, step func(context.Con
 	}
 }
 
-func runEventRelay(ctx context.Context, db database, endpoint string) {
-	eventBrokerLoop(ctx, endpoint, func(ctx context.Context, broker *eventBroker) (bool, error) {
+func runEventRelay(ctx context.Context, db database, backend, endpoint string) {
+	eventBrokerLoop(ctx, db, backend, endpoint, false, func(ctx context.Context, broker eventTransport) (bool, error) {
 		return relayEvent(ctx, db, broker)
 	})
 }
 
-func runWakeConsumer(ctx context.Context, db database, endpoint string, wake chan<- struct{}) {
-	eventBrokerLoop(ctx, endpoint, func(ctx context.Context, broker *eventBroker) (bool, error) {
+func runWakeConsumer(ctx context.Context, db database, backend, endpoint string, wake chan<- struct{}) {
+	eventBrokerLoop(ctx, db, backend, endpoint, true, func(ctx context.Context, broker eventTransport) (bool, error) {
 		delivery, err := broker.Pull(ctx)
 		if err != nil || delivery == nil {
 			return false, err

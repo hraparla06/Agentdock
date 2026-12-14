@@ -8,6 +8,8 @@ x-service: &service
     AGENTDOCK_DATABASE_URL: postgresql://agentdock:agentdock-local@postgres:5432/agentdock?sslmode=disable
     AGENTDOCK_LISTEN_ADDR: 0.0.0.0:8080
     AGENTDOCK_ALLOW_NON_LOOPBACK: "true"
+    AGENTDOCK_EVENT_TRANSPORT: "${AGENTDOCK_EVENT_TRANSPORT:-}"
+    AGENTDOCK_KAFKA_PROXY_URL: "${AGENTDOCK_KAFKA_PROXY_URL:-}"
     AGENTDOCK_NATS_URL: "${AGENTDOCK_NATS_URL:-}"
     AGENTDOCK_WEBHOOK_SECRET: "${AGENTDOCK_WEBHOOK_SECRET:-}"
   read_only: true
@@ -76,6 +78,23 @@ services:
       nats:
         condition: service_started
 
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.3.1
+    profiles: [kafka]
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=512M
+      - --kafka-addr=0.0.0.0:9092
+      - --advertise-kafka-addr=redpanda:9092
+      - --pandaproxy-addr=0.0.0.0:8082
+      - --advertise-pandaproxy-addr=redpanda:8082
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+
 volumes:
   postgres-data:
   nats-data:
+  redpanda-data:

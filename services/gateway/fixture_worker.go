@@ -9,13 +9,13 @@ import (
 	"time"
 )
 
-func runFixtureWorker(ctx context.Context, db database, id, endpoint string) error {
+func runFixtureWorker(ctx context.Context, db database, id, backend, endpoint string) error {
 	if err := db.registerWorker(ctx, localTenant, id, 1, []string{"fixture"}); err != nil {
 		return err
 	}
 	wake := make(chan struct{}, 1)
-	if endpoint != "" {
-		go runWakeConsumer(ctx, db, endpoint, wake)
+	if backend != "" {
+		go runWakeConsumer(ctx, db, backend, endpoint, wake)
 	}
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
