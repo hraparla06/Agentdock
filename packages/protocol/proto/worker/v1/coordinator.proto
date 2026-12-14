@@ -70,15 +70,19 @@ enum CompletionOutcome {
   COMPLETION_OUTCOME_UNSPECIFIED = 0;
   COMPLETION_OUTCOME_SUCCEEDED = 1;
   COMPLETION_OUTCOME_FAILED = 2;
+  COMPLETION_OUTCOME_RETRYABLE = 3;
+  COMPLETION_OUTCOME_WAIT_TIMER = 4;
 }
 
 message CompleteTaskRequest {
   LeaseHandle handle = 1;
   CompletionOutcome outcome = 2;
+  int64 wait_duration_ms = 3;
 }
 
 message CompleteTaskResponse {
   int64 version = 1;
+  string state = 2;
 }
 
 message ReapExpiredRequest {

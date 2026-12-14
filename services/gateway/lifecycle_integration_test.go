@@ -59,7 +59,9 @@ VALUES ('local', '22222222-2222-4222-8222-222222222222', '11111111-1111-4111-811
 		t.Fatalf("got %d winning transitions, want one", wins)
 	}
 
-	query(`ALTER TABLE agentdock.execution_events ADD CONSTRAINT reject_second_event CHECK (seq <> 2);`)
+	query(`ALTER TABLE agentdock.execution_events ADD CONSTRAINT reject_second_event CHECK (
+        tenant_id <> 'local' OR run_id <> '11111111-1111-4111-8111-111111111111' OR seq <> 2
+    );`)
 	defer query(`ALTER TABLE agentdock.execution_events DROP CONSTRAINT reject_second_event;`)
 	if err := db.transitionTask(ctx, localTenant, task, 1, "QUEUED", "LEASED"); err == nil || errors.Is(err, errVersionConflict) {
 		t.Fatalf("expected event insertion failure, got %v", err)

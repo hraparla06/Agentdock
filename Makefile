@@ -1,4 +1,4 @@
-.PHONY: build test test-unit test-race test-integration test-e2e ci up down demo
+.PHONY: build test test-unit test-race test-integration test-e2e ci up down demo demo-recovery
 
 build:
 	go build -trimpath -o build/agentdock ./services/gateway
@@ -28,3 +28,5 @@ down:
 test-e2e: test-integration
 
 demo: test-e2e
+
+demo-recovery: test-e2e

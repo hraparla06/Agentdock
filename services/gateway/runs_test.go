@@ -57,3 +57,7 @@ func TestRunSubmissionScopeAndReplay(t *testing.T) {
 		t.Fatalf("unexpected tenant: %s", fixture.tenant)
 	}
 }
+
+func (*runFixture) cancelRun(context.Context, string, string) (string, error) {
+	return "accepted", nil
+}

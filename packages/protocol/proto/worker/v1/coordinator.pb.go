@@ -27,6 +27,8 @@ const (
 	CompletionOutcome_COMPLETION_OUTCOME_UNSPECIFIED CompletionOutcome = 0
 	CompletionOutcome_COMPLETION_OUTCOME_SUCCEEDED   CompletionOutcome = 1
 	CompletionOutcome_COMPLETION_OUTCOME_FAILED      CompletionOutcome = 2
+	CompletionOutcome_COMPLETION_OUTCOME_RETRYABLE   CompletionOutcome = 3
+	CompletionOutcome_COMPLETION_OUTCOME_WAIT_TIMER  CompletionOutcome = 4
 )
 
 // Enum value maps for CompletionOutcome.
@@ -35,11 +37,15 @@ var (
 		0: "COMPLETION_OUTCOME_UNSPECIFIED",
 		1: "COMPLETION_OUTCOME_SUCCEEDED",
 		2: "COMPLETION_OUTCOME_FAILED",
+		3: "COMPLETION_OUTCOME_RETRYABLE",
+		4: "COMPLETION_OUTCOME_WAIT_TIMER",
 	}
 	CompletionOutcome_value = map[string]int32{
 		"COMPLETION_OUTCOME_UNSPECIFIED": 0,
 		"COMPLETION_OUTCOME_SUCCEEDED":   1,
 		"COMPLETION_OUTCOME_FAILED":      2,
+		"COMPLETION_OUTCOME_RETRYABLE":   3,
+		"COMPLETION_OUTCOME_WAIT_TIMER":  4,
 	}
 )
 
@@ -585,11 +591,12 @@ func (x *StartTaskResponse) GetLease() *Lease {
 }
 
 type CompleteTaskRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Handle        *LeaseHandle           `protobuf:"bytes,1,opt,name=handle,proto3" json:"handle,omitempty"`
-	Outcome       CompletionOutcome      `protobuf:"varint,2,opt,name=outcome,proto3,enum=agentdock.worker.v1.CompletionOutcome" json:"outcome,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Handle         *LeaseHandle           `protobuf:"bytes,1,opt,name=handle,proto3" json:"handle,omitempty"`
+	Outcome        CompletionOutcome      `protobuf:"varint,2,opt,name=outcome,proto3,enum=agentdock.worker.v1.CompletionOutcome" json:"outcome,omitempty"`
+	WaitDurationMs int64                  `protobuf:"varint,3,opt,name=wait_duration_ms,json=waitDurationMs,proto3" json:"wait_duration_ms,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CompleteTaskRequest) Reset() {
@@ -636,9 +643,17 @@ func (x *CompleteTaskRequest) GetOutcome() CompletionOutcome {
 	return CompletionOutcome_COMPLETION_OUTCOME_UNSPECIFIED
 }
 
+func (x *CompleteTaskRequest) GetWaitDurationMs() int64 {
+	if x != nil {
+		return x.WaitDurationMs
+	}
+	return 0
+}
+
 type CompleteTaskResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Version       int64                  `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
+	State         string                 `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -678,6 +693,13 @@ func (x *CompleteTaskResponse) GetVersion() int64 {
 		return x.Version
 	}
 	return 0
+}
+
+func (x *CompleteTaskResponse) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
 }
 
 type ReapExpiredRequest struct {
@@ -802,20 +824,24 @@ const file_worker_v1_coordinator_proto_rawDesc = "" +
 	"\x10StartTaskRequest\x128\n" +
 	"\x06handle\x18\x01 \x01(\v2 .agentdock.worker.v1.LeaseHandleR\x06handle\"E\n" +
 	"\x11StartTaskResponse\x120\n" +
-	"\x05lease\x18\x01 \x01(\v2\x1a.agentdock.worker.v1.LeaseR\x05lease\"\x91\x01\n" +
+	"\x05lease\x18\x01 \x01(\v2\x1a.agentdock.worker.v1.LeaseR\x05lease\"\xbb\x01\n" +
 	"\x13CompleteTaskRequest\x128\n" +
 	"\x06handle\x18\x01 \x01(\v2 .agentdock.worker.v1.LeaseHandleR\x06handle\x12@\n" +
-	"\aoutcome\x18\x02 \x01(\x0e2&.agentdock.worker.v1.CompletionOutcomeR\aoutcome\"0\n" +
+	"\aoutcome\x18\x02 \x01(\x0e2&.agentdock.worker.v1.CompletionOutcomeR\aoutcome\x12(\n" +
+	"\x10wait_duration_ms\x18\x03 \x01(\x03R\x0ewaitDurationMs\"F\n" +
 	"\x14CompleteTaskResponse\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\x03R\aversion\"*\n" +
+	"\aversion\x18\x01 \x01(\x03R\aversion\x12\x14\n" +
+	"\x05state\x18\x02 \x01(\tR\x05state\"*\n" +
 	"\x12ReapExpiredRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\"-\n" +
 	"\x13ReapExpiredResponse\x12\x16\n" +
-	"\x06reaped\x18\x01 \x01(\x05R\x06reaped*x\n" +
+	"\x06reaped\x18\x01 \x01(\x05R\x06reaped*\xbd\x01\n" +
 	"\x11CompletionOutcome\x12\"\n" +
 	"\x1eCOMPLETION_OUTCOME_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCOMPLETION_OUTCOME_SUCCEEDED\x10\x01\x12\x1d\n" +
-	"\x19COMPLETION_OUTCOME_FAILED\x10\x022\xdc\x04\n" +
+	"\x19COMPLETION_OUTCOME_FAILED\x10\x02\x12 \n" +
+	"\x1cCOMPLETION_OUTCOME_RETRYABLE\x10\x03\x12!\n" +
+	"\x1dCOMPLETION_OUTCOME_WAIT_TIMER\x10\x042\xdc\x04\n" +
 	"\x11WorkerCoordinator\x12i\n" +
 	"\x0eRegisterWorker\x12*.agentdock.worker.v1.RegisterWorkerRequest\x1a+.agentdock.worker.v1.RegisterWorkerResponse\x12Z\n" +
 	"\tClaimTask\x12%.agentdock.worker.v1.ClaimTaskRequest\x1a&.agentdock.worker.v1.ClaimTaskResponse\x12]\n" +

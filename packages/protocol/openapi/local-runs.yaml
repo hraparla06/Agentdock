@@ -72,6 +72,17 @@ paths:
         '403': {description: Local access required}
         '404': {description: Run not found}
         '503': {description: Storage unavailable}
+  /v1/runs/{id}/cancel:
+    post:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '202': {description: Cancellation accepted}
+        '400': {description: Invalid run identifier}
+        '403': {description: Local access required}
+        '404': {description: Run not found}
+        '409': {description: Run already completed}
+        '503': {description: Storage unavailable}
 components:
   schemas:
     Run:

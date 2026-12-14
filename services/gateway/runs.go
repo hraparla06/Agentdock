@@ -30,6 +30,7 @@ type runStore interface {
 	createWorkflow(context.Context, string, string, int, compiledWorkflow) (bool, error)
 	submitRun(context.Context, string, string, string, string, runRequest) (string, json.RawMessage, error)
 	getRun(context.Context, string, string) (json.RawMessage, error)
+	cancelRun(context.Context, string, string) (string, error)
 }
 
 func registerRunRoutes(mux *http.ServeMux, store runStore) {
@@ -103,6 +104,25 @@ func registerRunRoutes(mux *http.ServeMux, store runStore) {
 			runError(w, 409, "IDEMPOTENCY_CONFLICT")
 		default:
 			writeJSON(w, 200, run)
+		}
+	}))
+
+	mux.HandleFunc("POST /v1/runs/{id}/cancel", localRoute(func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		if !runID.MatchString(id) {
+			runError(w, 400, "INVALID_RUN_ID")
+			return
+		}
+		status, err := store.cancelRun(r.Context(), localTenant, id)
+		switch {
+		case err != nil:
+			runError(w, 503, "STORAGE_UNAVAILABLE")
+		case status == "missing":
+			runError(w, 404, "RUN_NOT_FOUND")
+		case status == "terminal":
+			runError(w, 409, "RUN_ALREADY_TERMINAL")
+		default:
+			writeJSON(w, 202, []byte(`{"status":"cancel_requested"}`))
 		}
 	}))
 

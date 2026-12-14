@@ -56,7 +56,7 @@ docker build --target integration --tag agentdock-integration:local \
     --file services/gateway/Dockerfile .
 docker run --rm --network "${COMPOSE_PROJECT_NAME}_default" \
     --env 'AGENTDOCK_TEST_DATABASE_URL=postgresql://agentdock:agentdock-local@postgres:5432/agentdock?sslmode=disable' \
-    agentdock-integration:local -test.run '^Test(ExecutionStorage|WorkerLeases|WorkflowGraph)Integration$' -test.v
+    agentdock-integration:local -test.run '^Test(ExecutionStorage|WorkerLeases|WorkflowGraph|Checkpoint|Recovery)Integration$' -test.v
 
 curl -fsS --max-time 5 -H 'Content-Type: application/json' \
     --data-binary @examples/fixture-diamond.json "http://$gateway/v1/workflows" >/dev/null
@@ -94,6 +94,34 @@ case "$final" in
     *) printf 'Expected a successful run, got %s\n' "$final" >&2; exit 1 ;;
 esac
 
+recovery_sql() {
+    compose exec -T postgres psql -X -Atq -v ON_ERROR_STOP=1 -U agentdock -d agentdock "$@"
+}
+recovery_sql <<'SQL'
+INSERT INTO agentdock.workers (tenant_id,id,capacity,capabilities)
+VALUES ('local','restart-smoke',1,ARRAY['fixture']);
+INSERT INTO agentdock.workflow_runs
+    (tenant_id,id,workflow_id,workflow_version,request_hash,idempotency_key)
+VALUES ('local','88888888-8888-4888-8888-888888888888','smoke',1,repeat('c',64),'timer-restart');
+INSERT INTO agentdock.tasks (tenant_id,run_id,state,task_definition,requirements)
+VALUES ('local','88888888-8888-4888-8888-888888888888','QUEUED','{"type":"fixture"}',ARRAY['fixture']);
+DO $$
+DECLARE h jsonb;
+BEGIN
+    h := agentdock.claim_task('local','restart-smoke',10000,'fixture');
+    h := agentdock.mutate_lease('local',(h->>'task_id')::uuid,'restart-smoke',
+        (h->>'attempt')::int,(h->>'fence')::bigint,(h->>'version')::bigint,'start',0);
+    h := agentdock.mutate_lease('local',(h->>'task_id')::uuid,'restart-smoke',
+        (h->>'attempt')::int,(h->>'fence')::bigint,(h->>'version')::bigint,'timer',120000);
+    IF h->>'state' IS DISTINCT FROM 'WAITING_TIMER' THEN
+        RAISE EXCEPTION 'fixture did not park';
+    END IF;
+END;
+$$;
+SQL
+deadline=$(recovery_sql -c "SELECT available_at FROM agentdock.tasks WHERE run_id='88888888-8888-4888-8888-888888888888' AND state='WAITING_TIMER'")
+[ -n "$deadline" ]
+
 compose stop postgres
 wait_for_status readyz 503
 wait_for_status healthz 200
@@ -101,3 +129,8 @@ compose start postgres
 wait_for_status readyz 200
 [ "$(curl -fsS --max-time 5 "http://$gateway/v1/runs/$run")" = "$final" ]
 printf 'Run survived the PostgreSQL restart\n'
+
+[ "$(recovery_sql -c "SELECT available_at FROM agentdock.tasks WHERE run_id='88888888-8888-4888-8888-888888888888' AND state='WAITING_TIMER'")" = "$deadline" ]
+curl -fsS --max-time 5 -X POST "http://$gateway/v1/runs/88888888-8888-4888-8888-888888888888/cancel" >/dev/null
+[ "$(recovery_sql -c "SELECT state FROM agentdock.workflow_runs WHERE id='88888888-8888-4888-8888-888888888888'")" = CANCELED ]
+printf 'Timer survived the restart and cancellation released it\n'

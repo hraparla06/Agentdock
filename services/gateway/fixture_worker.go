@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"log"
 	"time"
 )
@@ -38,12 +41,39 @@ func fixtureIteration(ctx context.Context, db database, id string) error {
 		return err
 	}
 	running, err := db.mutateLease(ctx, localTenant, *lease, "start", 0)
+	if errors.Is(err, errStaleLease) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	_, err = db.mutateLease(ctx, localTenant, *running, "complete", 0)
-	if err == nil {
+	if running.State != "RUNNING" {
+		return nil
+	}
+	if err := checkpointFixture(ctx, db, *running); err != nil && !errors.Is(err, errStaleLease) {
+		return err
+	}
+	finished, err := db.mutateLease(ctx, localTenant, *running, "complete", 0)
+	if errors.Is(err, errStaleLease) {
+		return nil
+	}
+	if err == nil && finished.State == "SUCCEEDED" {
 		log.Printf("fixture worker %s completed task %s", id, lease.TaskID)
 	}
+	return err
+}
+
+func checkpointFixture(ctx context.Context, db database, lease taskLease) error {
+	const step = "fixture.evaluate.v1"
+	prior, err := db.latestCheckpoint(ctx, localTenant, lease)
+	if err != nil || (prior != nil && prior.Step == step) {
+		return err
+	}
+	result, err := db.query(ctx, fmt.Sprintf("SELECT agentdock.evaluate_fixture(%s,%s::uuid);",
+		sqlText(localTenant), sqlText(lease.TaskID)))
+	if err != nil {
+		return err
+	}
+	_, err = db.saveCheckpoint(ctx, localTenant, lease, step, json.RawMessage(result))
 	return err
 }

@@ -58,7 +58,7 @@ func coordinatorError(err error) error {
 }
 
 func leaseMessage(lease *taskLease) *pb.Lease {
-	if lease == nil {
+	if lease == nil || lease.ExpiresAt == nil {
 		return nil
 	}
 	return &pb.Lease{
@@ -119,7 +119,11 @@ func (c coordinator) RenewLease(ctx context.Context, req *pb.RenewLeaseRequest) 
 	if err != nil {
 		return nil, err
 	}
-	return &pb.RenewLeaseResponse{Lease: leaseMessage(lease)}, nil
+	message := leaseMessage(lease)
+	if message == nil {
+		return nil, coordinatorError(errStaleLease)
+	}
+	return &pb.RenewLeaseResponse{Lease: message}, nil
 }
 
 func (c coordinator) StartTask(ctx context.Context, req *pb.StartTaskRequest) (*pb.StartTaskResponse, error) {
@@ -127,24 +131,38 @@ func (c coordinator) StartTask(ctx context.Context, req *pb.StartTaskRequest) (*
 	if err != nil {
 		return nil, err
 	}
-	return &pb.StartTaskResponse{Lease: leaseMessage(lease)}, nil
+	message := leaseMessage(lease)
+	if message == nil {
+		return nil, coordinatorError(errStaleLease)
+	}
+	return &pb.StartTaskResponse{Lease: message}, nil
 }
 
 func (c coordinator) CompleteTask(ctx context.Context, req *pb.CompleteTaskRequest) (*pb.CompleteTaskResponse, error) {
 	var action string
+	var wait time.Duration
 	switch req.GetOutcome() {
 	case pb.CompletionOutcome_COMPLETION_OUTCOME_SUCCEEDED:
 		action = "complete"
 	case pb.CompletionOutcome_COMPLETION_OUTCOME_FAILED:
 		action = "fail"
+	case pb.CompletionOutcome_COMPLETION_OUTCOME_RETRYABLE:
+		action = "retry"
+	case pb.CompletionOutcome_COMPLETION_OUTCOME_WAIT_TIMER:
+		ms := req.GetWaitDurationMs()
+		if ms < 100 || ms > 86400000 {
+			return nil, status.Error(codes.InvalidArgument, "wait duration must be between 100 and 86400000 ms")
+		}
+		wait = time.Duration(ms) * time.Millisecond
+		action = "timer"
 	default:
 		return nil, status.Error(codes.InvalidArgument, "completion outcome is required")
 	}
-	lease, err := c.mutate(ctx, req.GetHandle(), action, 0)
+	lease, err := c.mutate(ctx, req.GetHandle(), action, wait)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.CompleteTaskResponse{Version: lease.Version}, nil
+	return &pb.CompleteTaskResponse{Version: lease.Version, State: lease.State}, nil
 }
 
 func (c coordinator) ReapExpired(ctx context.Context, req *pb.ReapExpiredRequest) (*pb.ReapExpiredResponse, error) {
