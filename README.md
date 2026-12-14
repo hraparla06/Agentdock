@@ -1,1 +1,47 @@
 # AgentDock
+
+AgentDock is a local-first platform for durable agent workflows. The current
+development foundation provides a Go gateway, PostgreSQL migrations, and
+database-aware health checks. The [target architecture and execution flows](docs/diagrams/target-architecture.md)
+describe the planned workflow engine, scheduler, and agent runtime.
+
+## Current architecture
+
+```mermaid
+flowchart LR
+    Client["Local client"] -->|"GET /healthz or /readyz"| Gateway["Go gateway"]
+    Gateway -->|"Readiness query"| PostgreSQL["PostgreSQL"]
+    Migration["Migration job"] -->|"Transactional SQL and checksum ledger"| PostgreSQL
+```
+
+The migration runner serializes concurrent invocations with a PostgreSQL
+advisory lock. It applies migrations and records their checksums in a single
+transaction. Readiness checks the database with a deadline. Liveness checks
+the HTTP process independently.
+
+## Run locally
+
+Docker with Compose v2 and a running daemon is required for the core stack.
+Local compilation and unit tests use Go 1.27.4 and Make.
+
+```sh
+make up
+curl -fsS http://127.0.0.1:8080/healthz
+curl -fsS http://127.0.0.1:8080/readyz
+make down
+```
+
+Set `AGENTDOCK_HTTP_PORT` in the environment or copy `.env.example` to
+`.env` to change the loopback port. Compose retains the database volume
+across starts. The core stack uses local development database credentials
+and requires no model downloads or service accounts.
+
+```sh
+make ci   # Validate Compose, build Go, and run vet and unit tests
+make demo # Run an isolated Compose smoke test with database loss and recovery
+```
+
+See the [development specification](docs/superpowers/specs/development-foundation.md),
+[topology decision](docs/adr/0001-local-development-topology.md), and
+[implementation plan](docs/superpowers/plans/2026-12-13-development-foundation.md).
+See the [benchmark methodology](docs/benchmarks/methodology.md) for the planned broker comparison.
