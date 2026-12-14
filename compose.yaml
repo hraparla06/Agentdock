@@ -8,6 +8,7 @@ x-service: &service
     AGENTDOCK_DATABASE_URL: postgresql://agentdock:agentdock-local@postgres:5432/agentdock?sslmode=disable
     AGENTDOCK_LISTEN_ADDR: 0.0.0.0:8080
     AGENTDOCK_ALLOW_NON_LOOPBACK: "true"
+    AGENTDOCK_NATS_URL: "${AGENTDOCK_NATS_URL:-}"
     AGENTDOCK_WEBHOOK_SECRET: "${AGENTDOCK_WEBHOOK_SECRET:-}"
   read_only: true
   cap_drop: [ALL]
@@ -55,5 +56,26 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  nats:
+    image: nats:2.10.26-alpine
+    profiles: [events]
+    command: ["-js", "-sd", "/data"]
+    volumes:
+      - nats-data:/data
+
+  event-relay:
+    <<: *service
+    profiles: [events]
+    command: [event-relay]
+    environment:
+      AGENTDOCK_DATABASE_URL: postgresql://agentdock:agentdock-local@postgres:5432/agentdock?sslmode=disable
+      AGENTDOCK_NATS_URL: nats://nats:4222
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      nats:
+        condition: service_started
+
 volumes:
   postgres-data:
+  nats-data:

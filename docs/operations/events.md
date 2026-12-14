@@ -1,0 +1,36 @@
+# Execution events
+
+An insert into the PostgreSQL execution timeline also inserts an outbox
+row in the same transaction. A rollback removes both writes. Version 1
+envelopes carry a durable ID, tenant, run ID, sequence, timestamp, type,
+and JSON payload. The schema lives in
+[`packages/protocol/events`](../../packages/protocol/events/).
+
+Start the optional broker and relay with:
+
+```sh
+docker compose --profile core --profile events up -d --build event-relay
+AGENTDOCK_NATS_URL=nats://nats:4222 docker compose --profile core --profile workers up -d --scale fixture-worker=2 fixture-worker
+```
+
+The relay leases outbox rows and marks them published after JetStream
+acknowledges storage. A failed publish remains eligible after a bounded
+exponential delay. If a relay dies after publication, the next relay reuses
+the same event ID. JetStream offers short-term deduplication. The PostgreSQL
+consumer inbox provides persistent deduplication beyond that broker window.
+
+Consumers commit the inbox and advance a per-run sequence watermark before
+acknowledging a delivery. Older events remain in the authoritative timeline.
+Wake-up consumers ignore notifications that would move the watermark
+backward. Malformed or unsupported envelopes are recorded by digest before
+terminal acknowledgement.
+
+The broker runs on the private Compose network. The adapter targets the
+local, single-server JetStream configuration. Worker polls continue during
+broker outages and are the recovery path for dropped or delayed notifications.
+Stop the stack with `docker compose --profile core --profile events --profile workers down`
+to retain database and stream volumes.
+
+`make test-integration` exercises rollback, a persisted retry after an
+injected publish failure, relay takeover after publish, consumer redelivery
+after a missing acknowledgement, ordering, and poison delivery.

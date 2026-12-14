@@ -15,7 +15,7 @@ cleanup() {
     if [ "$status" -ne 0 ]; then
         compose logs --no-color >&2 || true
     fi
-    compose --profile workers down --volumes >/dev/null || status=1
+    compose --profile events --profile workers down --volumes >/dev/null || status=1
     exit "$status"
 }
 trap cleanup EXIT
@@ -54,9 +54,11 @@ compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U agentdock \
     -d agentdock < tests/integration/execution_constraints.sql
 docker build --target integration --tag agentdock-integration:local \
     --file services/gateway/Dockerfile .
+compose --profile events up --detach nats
 docker run --rm --network "${COMPOSE_PROJECT_NAME}_default" \
+    --env 'AGENTDOCK_TEST_NATS_URL=nats://nats:4222' \
     --env 'AGENTDOCK_TEST_DATABASE_URL=postgresql://agentdock:agentdock-local@postgres:5432/agentdock?sslmode=disable' \
-    agentdock-integration:local -test.run '^Test(ExecutionStorage|WorkerLeases|WorkflowGraph|Checkpoint|Recovery|Scheduler|SharedScheduler|Schedule|Trigger)Integration$' -test.v
+    agentdock-integration:local -test.run '^Test(ExecutionStorage|WorkerLeases|WorkflowGraph|Checkpoint|Recovery|EventDelivery|Scheduler|SharedScheduler|Schedule|Trigger)Integration$' -test.v
 
 curl -fsS --max-time 5 -H 'Content-Type: application/json' \
     --data-binary @examples/fixture-diamond.json "http://$gateway/v1/workflows" >/dev/null
