@@ -1,4 +1,4 @@
-.PHONY: build test test-unit test-race test-integration test-e2e ci up down demo demo-recovery benchmark-scheduler
+.PHONY: build test test-unit test-race test-integration test-e2e ci up down demo demo-recovery benchmark-scheduler benchmark-brokers
 
 build:
 	go build -trimpath -o build/agentdock ./services/gateway
@@ -33,3 +33,6 @@ demo-recovery: test-e2e
 
 benchmark-scheduler:
 	go test ./services/gateway -run '^TestSchedulerFairnessBaseline$$' -bench '^BenchmarkSchedulerFairnessBaseline$$' -benchmem -v
+
+benchmark-brokers:
+	sh scripts/benchmark-brokers.sh

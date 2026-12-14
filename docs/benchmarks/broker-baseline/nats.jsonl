@@ -1,0 +1,13 @@
+{"backend":"nats","contract_duplicate_deliveries":0}
+{"arch":"arm64","backend":"nats","max_unsettled":1,"messages":64,"messages_per_sec":92.16328834188965,"os":"linux","p95_us":6430,"p99_us":18353,"round":1,"scenario":"steady"}
+{"arch":"arm64","backend":"nats","max_unsettled":50,"messages":64,"messages_per_sec":2695.0630865841654,"os":"linux","p95_us":12924,"p99_us":12957,"round":1,"scenario":"burst"}
+{"arch":"arm64","backend":"nats","max_unsettled":63,"messages":64,"messages_per_sec":43.36881621473355,"os":"linux","p95_us":1399357,"p99_us":1467388,"round":1,"scenario":"slow-consumer"}
+{"arch":"arm64","backend":"nats","max_unsettled":64,"messages":64,"messages_per_sec":2235.0986410146256,"os":"linux","p95_us":18578,"p99_us":18673,"round":1,"scenario":"recovery"}
+{"arch":"arm64","backend":"nats","max_unsettled":1,"messages":64,"messages_per_sec":92.20304951530376,"os":"linux","p95_us":6328,"p99_us":6909,"round":2,"scenario":"steady"}
+{"arch":"arm64","backend":"nats","max_unsettled":50,"messages":64,"messages_per_sec":2283.121963804526,"os":"linux","p95_us":14765,"p99_us":14940,"round":2,"scenario":"burst"}
+{"arch":"arm64","backend":"nats","max_unsettled":63,"messages":64,"messages_per_sec":44.10752850597721,"os":"linux","p95_us":1377334,"p99_us":1443809,"round":2,"scenario":"slow-consumer"}
+{"arch":"arm64","backend":"nats","max_unsettled":64,"messages":64,"messages_per_sec":2158.613066820171,"os":"linux","p95_us":20560,"p99_us":20573,"round":2,"scenario":"recovery"}
+{"arch":"arm64","backend":"nats","max_unsettled":1,"messages":64,"messages_per_sec":91.14502900886367,"os":"linux","p95_us":6211,"p99_us":12843,"round":3,"scenario":"steady"}
+{"arch":"arm64","backend":"nats","max_unsettled":45,"messages":64,"messages_per_sec":2179.8612361645655,"os":"linux","p95_us":13065,"p99_us":13326,"round":3,"scenario":"burst"}
+{"arch":"arm64","backend":"nats","max_unsettled":63,"messages":64,"messages_per_sec":42.75215672940657,"os":"linux","p95_us":1424598,"p99_us":1490068,"round":3,"scenario":"slow-consumer"}
+{"arch":"arm64","backend":"nats","max_unsettled":64,"messages":64,"messages_per_sec":5326.231691078561,"os":"linux","p95_us":7378,"p99_us":7551,"round":3,"scenario":"recovery"}

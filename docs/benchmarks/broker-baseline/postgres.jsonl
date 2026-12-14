@@ -1,0 +1,13 @@
+{"backend":"postgres","contract_duplicate_deliveries":0}
+{"arch":"arm64","backend":"postgres","max_unsettled":13,"messages":64,"messages_per_sec":27.53472762559881,"os":"linux","p95_us":453691,"p99_us":472176,"round":1,"scenario":"steady"}
+{"arch":"arm64","backend":"postgres","max_unsettled":33,"messages":64,"messages_per_sec":29.190171130274464,"os":"linux","p95_us":1031963,"p99_us":1079313,"round":1,"scenario":"burst"}
+{"arch":"arm64","backend":"postgres","max_unsettled":43,"messages":64,"messages_per_sec":15.093618307878096,"os":"linux","p95_us":2486365,"p99_us":2594056,"round":1,"scenario":"slow-consumer"}
+{"arch":"arm64","backend":"postgres","max_unsettled":64,"messages":64,"messages_per_sec":17.592568344525557,"os":"linux","p95_us":2386184,"p99_us":2434299,"round":1,"scenario":"recovery"}
+{"arch":"arm64","backend":"postgres","max_unsettled":14,"messages":64,"messages_per_sec":26.98167442152522,"os":"linux","p95_us":475438,"p99_us":494048,"round":2,"scenario":"steady"}
+{"arch":"arm64","backend":"postgres","max_unsettled":33,"messages":64,"messages_per_sec":21.797809835289165,"os":"linux","p95_us":1293039,"p99_us":1328885,"round":2,"scenario":"burst"}
+{"arch":"arm64","backend":"postgres","max_unsettled":43,"messages":64,"messages_per_sec":15.76263749573205,"os":"linux","p95_us":2273769,"p99_us":2899276,"round":2,"scenario":"slow-consumer"}
+{"arch":"arm64","backend":"postgres","max_unsettled":64,"messages":64,"messages_per_sec":16.403952972607314,"os":"linux","p95_us":2491359,"p99_us":2544708,"round":2,"scenario":"recovery"}
+{"arch":"arm64","backend":"postgres","max_unsettled":13,"messages":64,"messages_per_sec":28.706601073991006,"os":"linux","p95_us":418671,"p99_us":432265,"round":3,"scenario":"steady"}
+{"arch":"arm64","backend":"postgres","max_unsettled":33,"messages":64,"messages_per_sec":28.252118649001254,"os":"linux","p95_us":1086990,"p99_us":1147498,"round":3,"scenario":"burst"}
+{"arch":"arm64","backend":"postgres","max_unsettled":43,"messages":64,"messages_per_sec":18.0394550968144,"os":"linux","p95_us":2243643,"p99_us":2344869,"round":3,"scenario":"slow-consumer"}
+{"arch":"arm64","backend":"postgres","max_unsettled":64,"messages":64,"messages_per_sec":15.71049549237225,"os":"linux","p95_us":2868643,"p99_us":2930157,"round":3,"scenario":"recovery"}

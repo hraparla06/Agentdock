@@ -1,0 +1,3 @@
+Apple M4
+Docker Engine 29.10.1 aarch64 CPUs=10 bytes=8319438848
+37ba99863f9bdf50c86ae38160fd36e1b894f940

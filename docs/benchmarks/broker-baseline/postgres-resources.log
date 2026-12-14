@@ -1,0 +1,36 @@
+2026-12-14T17:05:00Z
+{"BlockIO":"0B / 55MB","CPUPerc":"22.33%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.35%","MemUsage":"27.84MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"180kB / 113kB","PIDs":"7"}
+2026-12-14T17:05:02Z
+{"BlockIO":"0B / 56MB","CPUPerc":"23.40%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.42%","MemUsage":"33.11MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"443kB / 372kB","PIDs":"10"}
+2026-12-14T17:05:04Z
+{"BlockIO":"0B / 57MB","CPUPerc":"19.11%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.45%","MemUsage":"35.78MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"686kB / 622kB","PIDs":"7"}
+2026-12-14T17:05:06Z
+{"BlockIO":"0B / 57.7MB","CPUPerc":"23.61%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.35%","MemUsage":"27.96MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"867kB / 779kB","PIDs":"7"}
+2026-12-14T17:05:08Z
+{"BlockIO":"0B / 58.5MB","CPUPerc":"20.73%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.35%","MemUsage":"27.55MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"1.06MB / 955kB","PIDs":"6"}
+2026-12-14T17:05:11Z
+{"BlockIO":"0B / 59MB","CPUPerc":"17.00%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.35%","MemUsage":"27.49MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"1.19MB / 1.13MB","PIDs":"6"}
+2026-12-14T17:05:13Z
+{"BlockIO":"0B / 59.9MB","CPUPerc":"28.18%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.36%","MemUsage":"28.48MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"1.44MB / 1.37MB","PIDs":"7"}
+2026-12-14T17:05:15Z
+{"BlockIO":"0B / 60.8MB","CPUPerc":"67.07%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.35%","MemUsage":"27.47MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"1.67MB / 1.6MB","PIDs":"6"}
+2026-12-14T17:05:17Z
+{"BlockIO":"0B / 62.1MB","CPUPerc":"23.72%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.34%","MemUsage":"27.28MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"1.99MB / 1.9MB","PIDs":"6"}
+2026-12-14T17:05:20Z
+{"BlockIO":"0B / 62.4MB","CPUPerc":"9.70%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.34%","MemUsage":"27.23MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"2.08MB / 2.03MB","PIDs":"6"}
+2026-12-14T17:05:22Z
+{"BlockIO":"0B / 63MB","CPUPerc":"17.63%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.35%","MemUsage":"27.52MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"2.22MB / 2.11MB","PIDs":"6"}
+2026-12-14T17:05:24Z
+{"BlockIO":"0B / 63.5MB","CPUPerc":"17.13%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.34%","MemUsage":"26.97MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"2.35MB / 2.3MB","PIDs":"6"}
+2026-12-14T17:05:26Z
+{"BlockIO":"0B / 64.5MB","CPUPerc":"25.47%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.35%","MemUsage":"27.82MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"2.62MB / 2.56MB","PIDs":"7"}
+2026-12-14T17:05:29Z
+{"BlockIO":"0B / 65.9MB","CPUPerc":"20.77%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.37%","MemUsage":"29.59MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"2.98MB / 2.93MB","PIDs":"7"}
+2026-12-14T17:05:32Z
+{"BlockIO":"0B / 67.2MB","CPUPerc":"11.43%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.35%","MemUsage":"27.91MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"3.18MB / 3.11MB","PIDs":"6"}
+2026-12-14T17:05:34Z
+{"BlockIO":"0B / 67.8MB","CPUPerc":"17.83%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.36%","MemUsage":"28.34MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"3.32MB / 3.24MB","PIDs":"7"}
+2026-12-14T17:05:36Z
+{"BlockIO":"0B / 68.4MB","CPUPerc":"18.50%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.35%","MemUsage":"28.04MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"3.47MB / 3.41MB","PIDs":"6"}
+2026-12-14T17:05:38Z
+{"BlockIO":"0B / 68.8MB","CPUPerc":"0.09%","Container":"8ad51aff2caf2cfbe186145421b62e8f3aa06a7927e7949144f479f870b62d91","ID":"8ad51aff2caf","MemPerc":"0.34%","MemUsage":"26.67MiB / 7.748GiB","Name":"agentdock-brokers-3495-postgres-1","NetIO":"3.52MB / 3.48MB","PIDs":"6"}

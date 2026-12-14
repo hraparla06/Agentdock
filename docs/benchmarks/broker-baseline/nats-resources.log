@@ -1,0 +1,34 @@
+2026-12-14T17:05:39Z
+{"BlockIO":"0B / 0B","CPUPerc":"5.27%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.11%","MemUsage":"8.789MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"75.1kB / 46.1kB","PIDs":"9"}
+2026-12-14T17:05:42Z
+{"BlockIO":"0B / 0B","CPUPerc":"4.82%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.12%","MemUsage":"9.523MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"161kB / 94.8kB","PIDs":"11"}
+2026-12-14T17:05:44Z
+{"BlockIO":"0B / 0B","CPUPerc":"9.50%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.12%","MemUsage":"9.523MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"249kB / 144kB","PIDs":"11"}
+2026-12-14T17:05:46Z
+{"BlockIO":"0B / 0B","CPUPerc":"5.51%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.15%","MemUsage":"11.77MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"350kB / 201kB","PIDs":"12"}
+2026-12-14T17:05:48Z
+{"BlockIO":"0B / 0B","CPUPerc":"5.97%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.15%","MemUsage":"12.02MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"492kB / 281kB","PIDs":"12"}
+2026-12-14T17:05:51Z
+{"BlockIO":"0B / 0B","CPUPerc":"6.22%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.15%","MemUsage":"12.01MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"588kB / 335kB","PIDs":"12"}
+2026-12-14T17:05:53Z
+{"BlockIO":"0B / 0B","CPUPerc":"4.95%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.15%","MemUsage":"12.01MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"685kB / 390kB","PIDs":"12"}
+2026-12-14T17:05:55Z
+{"BlockIO":"0B / 24.6kB","CPUPerc":"3.44%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.15%","MemUsage":"12.01MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"783kB / 444kB","PIDs":"12"}
+2026-12-14T17:05:57Z
+{"BlockIO":"0B / 24.6kB","CPUPerc":"3.59%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.15%","MemUsage":"12.01MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"926kB / 525kB","PIDs":"12"}
+2026-12-14T17:06:00Z
+{"BlockIO":"0B / 24.6kB","CPUPerc":"47.28%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.15%","MemUsage":"12.01MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"1MB / 569kB","PIDs":"12"}
+2026-12-14T17:06:03Z
+{"BlockIO":"0B / 24.6kB","CPUPerc":"5.00%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.15%","MemUsage":"11.64MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"1.1MB / 625kB","PIDs":"12"}
+2026-12-14T17:06:05Z
+{"BlockIO":"0B / 24.6kB","CPUPerc":"10.31%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.16%","MemUsage":"12.38MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"1.2MB / 678kB","PIDs":"12"}
+2026-12-14T17:06:07Z
+{"BlockIO":"0B / 24.6kB","CPUPerc":"5.28%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.16%","MemUsage":"12.62MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"1.29MB / 732kB","PIDs":"12"}
+2026-12-14T17:06:09Z
+{"BlockIO":"0B / 24.6kB","CPUPerc":"6.17%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.16%","MemUsage":"12.84MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"1.65MB / 969kB","PIDs":"12"}
+2026-12-14T17:06:12Z
+{"BlockIO":"0B / 24.6kB","CPUPerc":"8.33%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.18%","MemUsage":"14.39MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"2.02MB / 1.25MB","PIDs":"12"}
+2026-12-14T17:06:14Z
+{"BlockIO":"0B / 24.6kB","CPUPerc":"10.38%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.18%","MemUsage":"14.06MiB / 7.748GiB","Name":"agentdock-brokers-3495-nats-1","NetIO":"2.4MB / 1.54MB","PIDs":"12"}
+2026-12-14T17:06:16Z
+{"BlockIO":"0B / 0B","CPUPerc":"0.00%","Container":"ab158e19cde575c6e074800f802e1c339c3778daef6cc49bda209535a08204b8","ID":"ab158e19cde5","MemPerc":"0.00%","MemUsage":"0B / 0B","Name":"agentdock-brokers-3495-nats-1","NetIO":"0B / 0B","PIDs":"0"}

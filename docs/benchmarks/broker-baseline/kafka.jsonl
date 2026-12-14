@@ -1,0 +1,13 @@
+{"backend":"kafka","contract_duplicate_deliveries":1}
+{"arch":"arm64","backend":"kafka","max_unsettled":2,"messages":64,"messages_per_sec":2.9263518166408886,"os":"linux","p95_us":412063,"p99_us":585108,"round":1,"scenario":"steady"}
+{"arch":"arm64","backend":"kafka","max_unsettled":2,"messages":64,"messages_per_sec":2.880570844985599,"os":"linux","p95_us":411829,"p99_us":444103,"round":1,"scenario":"burst"}
+{"arch":"arm64","backend":"kafka","max_unsettled":2,"messages":64,"messages_per_sec":2.809246951027639,"os":"linux","p95_us":473716,"p99_us":500736,"round":1,"scenario":"slow-consumer"}
+{"arch":"arm64","backend":"kafka","max_unsettled":64,"messages":64,"messages_per_sec":8.364574324655473,"os":"linux","p95_us":6402542,"p99_us":6658988,"round":1,"scenario":"recovery"}
+{"arch":"arm64","backend":"kafka","max_unsettled":4,"messages":64,"messages_per_sec":2.9225886065256956,"os":"linux","p95_us":444920,"p99_us":994912,"round":2,"scenario":"steady"}
+{"arch":"arm64","backend":"kafka","max_unsettled":3,"messages":64,"messages_per_sec":3.045567475922836,"os":"linux","p95_us":501770,"p99_us":562606,"round":2,"scenario":"burst"}
+{"arch":"arm64","backend":"kafka","max_unsettled":2,"messages":64,"messages_per_sec":2.6836035537809924,"os":"linux","p95_us":454034,"p99_us":468079,"round":2,"scenario":"slow-consumer"}
+{"arch":"arm64","backend":"kafka","max_unsettled":64,"messages":64,"messages_per_sec":8.310199756330556,"os":"linux","p95_us":6430820,"p99_us":6682850,"round":2,"scenario":"recovery"}
+{"arch":"arm64","backend":"kafka","max_unsettled":2,"messages":64,"messages_per_sec":2.8578728360739425,"os":"linux","p95_us":416966,"p99_us":670459,"round":3,"scenario":"steady"}
+{"arch":"arm64","backend":"kafka","max_unsettled":2,"messages":64,"messages_per_sec":2.889201529536879,"os":"linux","p95_us":401591,"p99_us":409168,"round":3,"scenario":"burst"}
+{"arch":"arm64","backend":"kafka","max_unsettled":2,"messages":64,"messages_per_sec":2.696697926937073,"os":"linux","p95_us":457802,"p99_us":468726,"round":3,"scenario":"slow-consumer"}
+{"arch":"arm64","backend":"kafka","max_unsettled":64,"messages":64,"messages_per_sec":8.11130651238642,"os":"linux","p95_us":6416920,"p99_us":6677544,"round":3,"scenario":"recovery"}
