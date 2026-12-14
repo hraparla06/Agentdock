@@ -1,0 +1,66 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:], os.Getenv); err != nil {
+		log.Print(err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string, getenv func(string) string) error {
+	if len(args) > 1 || (len(args) == 1 && args[0] != "migrate") {
+		return errors.New("usage: agentdock [migrate]")
+	}
+	cfg, err := loadConfig(getenv)
+	if err != nil {
+		return err
+	}
+	if len(args) == 1 {
+		migrationCtx, cancel := context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+		return cfg.db.Migrate(migrationCtx)
+	}
+
+	var listenerConfig net.ListenConfig
+	listener, err := listenerConfig.Listen(ctx, "tcp", cfg.listenAddr)
+	if err != nil {
+		return fmt.Errorf("start gateway: %w", err)
+	}
+	server := &http.Server{
+		Handler:           newHealthHandler(cfg.db.PingContext, time.Second),
+		ReadHeaderTimeout: 3 * time.Second,
+		WriteTimeout:      5 * time.Second,
+		IdleTimeout:       30 * time.Second,
+	}
+	served := make(chan error, 1)
+	go func() { served <- server.Serve(listener) }()
+
+	log.Printf("gateway listening on %s", listener.Addr())
+	select {
+	case err := <-served:
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			_ = server.Close()
+			return err
+		}
+		return nil
+	}
+}
