@@ -46,5 +46,13 @@ services:
         host_ip: 127.0.0.1
         protocol: tcp
 
+  fixture-worker:
+    <<: *service
+    profiles: [workers]
+    command: [fixture-worker]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
 volumes:
   postgres-data:

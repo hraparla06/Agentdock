@@ -15,7 +15,7 @@ cleanup() {
     if [ "$status" -ne 0 ]; then
         compose logs --no-color >&2 || true
     fi
-    compose down --volumes >/dev/null || status=1
+    compose --profile workers down --volumes >/dev/null || status=1
     exit "$status"
 }
 trap cleanup EXIT
@@ -56,7 +56,7 @@ docker build --target integration --tag agentdock-integration:local \
     --file services/gateway/Dockerfile .
 docker run --rm --network "${COMPOSE_PROJECT_NAME}_default" \
     --env 'AGENTDOCK_TEST_DATABASE_URL=postgresql://agentdock:agentdock-local@postgres:5432/agentdock?sslmode=disable' \
-    agentdock-integration:local -test.run '^TestExecutionStorageIntegration$' -test.v
+    agentdock-integration:local -test.run '^Test(ExecutionStorage|WorkerLeases)Integration$' -test.v
 
 curl -fsS --max-time 5 -H 'Content-Type: application/json' \
     --data '{"id":"smoke","definition":{}}' "http://$gateway/v1/workflows" >/dev/null
@@ -72,6 +72,29 @@ request='{"workflow_version":1,"inputs":{"value":2}}'
 run=$(compose exec -T postgres psql -X -Atq -v ON_ERROR_STOP=1 -U agentdock \
     -d agentdock -c "SELECT id FROM agentdock.workflow_runs WHERE tenant_id='local' AND workflow_id='smoke'")
 [ -n "$run" ]
+
+compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U agentdock -d agentdock <<'SQL'
+INSERT INTO agentdock.tasks (tenant_id, run_id, state, requirements)
+SELECT 'local', id, 'QUEUED', ARRAY['fixture']
+FROM agentdock.workflow_runs
+CROSS JOIN generate_series(1, 8)
+WHERE tenant_id = 'local' AND workflow_id = 'smoke';
+SQL
+compose --profile workers up --detach --no-build --scale fixture-worker=2 fixture-worker
+tries=0
+while :; do
+    completed=$(compose exec -T postgres psql -X -Atq -v ON_ERROR_STOP=1 -U agentdock \
+        -d agentdock -c "SELECT count(*) FROM agentdock.tasks t JOIN agentdock.workflow_runs r ON (t.tenant_id,t.run_id) = (r.tenant_id,r.id) WHERE t.tenant_id='local' AND r.workflow_id='smoke' AND t.state='SUCCEEDED'")
+    if [ "$completed" = 8 ]; then break; fi
+    tries=$((tries + 1))
+    if [ "$tries" -ge 30 ]; then
+        compose --profile workers logs fixture-worker >&2
+        exit 1
+    fi
+    sleep 1
+done
+printf 'Fixture replicas completed all eight queued tasks\n'
+compose --profile workers stop fixture-worker
 
 compose stop postgres
 wait_for_status readyz 503

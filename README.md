@@ -2,7 +2,7 @@
 
 AgentDock is a local-first platform for durable agent workflows. The current
 development foundation provides a Go gateway, PostgreSQL migrations, and
-database-aware health checks, and durable workflow run records. The [target architecture and execution flows](docs/diagrams/target-architecture.md)
+database-aware health checks, durable workflow run records, and fenced worker leases. The [target architecture and execution flows](docs/diagrams/target-architecture.md)
 describe the planned workflow engine, scheduler, and agent runtime.
 
 ## Current architecture
@@ -12,6 +12,8 @@ flowchart LR
     Client["Local client"] -->|"GET /healthz or /readyz"| Gateway["Go gateway"]
     Gateway -->|"Readiness query"| PostgreSQL["PostgreSQL"]
     Migration["Migration job"] -->|"Transactional SQL and checksum ledger"| PostgreSQL
+    Workers["Fixture worker replicas"] -->|"Claims and fenced updates"| PostgreSQL
+    Coordinator["Local gRPC coordinator"] -->|"Worker lease operations"| PostgreSQL
 ```
 
 The migration runner serializes concurrent invocations with a PostgreSQL
@@ -41,7 +43,7 @@ make ci   # Validate Compose, build Go, and run vet and unit tests
 make demo # Run an isolated Compose smoke test with database loss and recovery
 ```
 
-See [execution storage](docs/operations/execution-storage.md) for the local run API, migration, and recovery details.
+See [execution storage](docs/operations/execution-storage.md) for the local run API, migration, and recovery details. See [worker leases](docs/operations/worker-leases.md) for the coordinator and fixture replicas.
 
 See the [development specification](docs/superpowers/specs/development-foundation.md),
 [topology decision](docs/adr/0001-local-development-topology.md), and

@@ -6,17 +6,17 @@ build:
 test: test-unit
 
 test-unit:
-	go test -count=1 ./services/gateway/...
+	go test -count=1 ./services/gateway/... ./packages/protocol/proto/...
 
 test-race:
-	go test -race -count=1 ./services/gateway/...
+	go test -race -count=1 ./services/gateway/... ./packages/protocol/proto/...
 
 test-integration:
 	sh scripts/smoke.sh
 
 ci:
 	docker compose --profile core config --quiet
-	go vet ./services/gateway/...
+	go vet ./services/gateway/... ./packages/protocol/proto/...
 	$(MAKE) build test
 
 up:

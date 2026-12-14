@@ -47,7 +47,7 @@ FOR UPDATE OF r) AS locked
 WITH changed AS (
     UPDATE agentdock.tasks
     SET state = %[5]s, version = version + 1, updated_at = clock_timestamp()
-    WHERE tenant_id = %[1]s AND id = %[2]s::uuid AND version = %[3]d AND state = %[4]s
+    WHERE tenant_id = %[1]s AND id = %[2]s::uuid AND version = %[3]d AND state = %[4]s AND worker_id IS NULL
     RETURNING tenant_id, run_id, id, version
 ), recorded AS (
     INSERT INTO agentdock.execution_events (tenant_id, run_id, seq, event_type, payload)

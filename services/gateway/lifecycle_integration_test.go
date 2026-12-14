@@ -107,8 +107,8 @@ func verifyPopulatedUpgrade(t *testing.T, ctx context.Context, db database, raw 
 	if err := upgrade.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	out, err := upgrade.query(ctx, "SELECT id FROM agentdock.upgrade_fixture; SELECT count(*) FROM agentdock.schema_migrations;")
-	if err != nil || string(out) != "42\n2" {
+	out, err := upgrade.query(ctx, "SELECT id FROM agentdock.upgrade_fixture; SELECT count(*) FROM agentdock.schema_migrations WHERE version BETWEEN '0001' AND '0004';")
+	if err != nil || string(out) != "42\n4" {
 		t.Fatalf("upgrade result %q, error %v", out, err)
 	}
 }

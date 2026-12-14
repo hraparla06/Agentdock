@@ -23,14 +23,24 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, getenv func(string) string) error {
-	if len(args) > 1 || (len(args) == 1 && args[0] != "migrate") {
-		return errors.New("usage: agentdock [migrate]")
+	if len(args) > 1 || (len(args) == 1 && args[0] != "migrate" && args[0] != "coordinator" && args[0] != "fixture-worker") {
+		return errors.New("usage: agentdock [migrate|coordinator|fixture-worker]")
 	}
 	cfg, err := loadConfig(getenv)
 	if err != nil {
 		return err
 	}
 	if len(args) == 1 {
+		switch args[0] {
+		case "coordinator":
+			return serveCoordinator(ctx, cfg.db)
+		case "fixture-worker":
+			workerID := getenv("AGENTDOCK_WORKER_ID")
+			if workerID == "" && getenv("HOSTNAME") != "" {
+				workerID = "fixture-" + getenv("HOSTNAME")
+			}
+			return runFixtureWorker(ctx, cfg.db, workerID)
+		}
 		migrationCtx, cancel := context.WithTimeout(ctx, time.Minute)
 		defer cancel()
 		return cfg.db.Migrate(migrationCtx)
