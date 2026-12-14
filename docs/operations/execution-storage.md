@@ -17,8 +17,11 @@ with `POST /v1/workflows`, submit an object of inputs with
 `POST /v1/workflows/{id}/runs`, and read the resulting run with
 `GET /v1/runs/{id}`. Submission requires an `Idempotency-Key` scoped to the
 tenant and workflow. A repeated request returns the same run. Reusing the key
-with changed inputs returns a conflict. These endpoints store definitions and
-queue run records. DAG validation and scheduling are later work.
+with changed inputs returns a conflict. New versions compile and store a SHA-256 definition hash. Run submission
+pins the requested version and creates the DAG in the same transaction.
+Existing opaque versions from older databases retain their original
+record-only behavior. See [workflow graphs](workflow-graphs.md) for the
+fixture execution model.
 
 The internal transition operation validates the transition and compares the
 stored task state and version. It locks the parent run before allocating an

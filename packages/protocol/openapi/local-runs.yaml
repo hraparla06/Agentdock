@@ -17,12 +17,16 @@ paths:
               required: [id, definition]
               properties:
                 id: {type: string, pattern: '^[a-z][a-z0-9_-]{0,63}$'}
-                definition: {type: object}
+                version: {type: integer, minimum: 1, maximum: 2147483647, default: 1}
+                definition:
+                  oneOf:
+                    - {type: object}
+                    - {type: string, description: Workflow definition in supported YAML block syntax}
       responses:
-        '201': {description: Registered workflow and its initial version}
+        '201': {description: Registered immutable version and its definition hash}
         '400': {description: Invalid request}
         '403': {description: Local access required}
-        '409': {description: Workflow already exists}
+        '409': {description: Workflow version already exists or its initial version is missing}
         '503': {description: Storage unavailable}
   /v1/workflows/{id}/runs:
     post:

@@ -1,0 +1,12 @@
+{
+  "id": "smoke",
+  "version": 1,
+  "definition": {
+    "tasks": [
+      {"id": "seed", "type": "fixture", "output": true},
+      {"id": "left", "type": "fixture", "depends_on": ["seed"], "condition": "${tasks.seed.output}", "output": "left"},
+      {"id": "right", "type": "fixture", "depends_on": ["seed"], "output": "right"},
+      {"id": "join", "type": "fixture", "depends_on": ["left", "right"], "input": {"left": "${tasks.left.output}", "right": "${tasks.right.output}"}}
+    ]
+  }
+}

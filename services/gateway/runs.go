@@ -27,7 +27,7 @@ type runRequest struct {
 }
 
 type runStore interface {
-	createWorkflow(context.Context, string, string, json.RawMessage) (bool, error)
+	createWorkflow(context.Context, string, string, int, compiledWorkflow) (bool, error)
 	submitRun(context.Context, string, string, string, string, runRequest) (string, json.RawMessage, error)
 	getRun(context.Context, string, string) (json.RawMessage, error)
 }
@@ -36,14 +36,36 @@ func registerRunRoutes(mux *http.ServeMux, store runStore) {
 	mux.HandleFunc("POST /v1/workflows", localRoute(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			ID         string          `json:"id"`
+			Version    *int            `json:"version"`
 			Definition json.RawMessage `json:"definition"`
 		}
-		if !readRequest(w, r, &req) || !workflowID.MatchString(req.ID) ||
-			!strings.HasPrefix(strings.TrimSpace(string(req.Definition)), "{") {
+		if !readRequest(w, r, &req) || !workflowID.MatchString(req.ID) {
 			runError(w, 400, "INVALID_WORKFLOW")
 			return
 		}
-		created, err := store.createWorkflow(r.Context(), localTenant, req.ID, req.Definition)
+		version := 1
+		if req.Version != nil {
+			version = *req.Version
+		}
+		if version < 1 || version > 2147483647 {
+			runError(w, 400, "INVALID_WORKFLOW")
+			return
+		}
+		raw := []byte(req.Definition)
+		if len(raw) > 0 && raw[0] == '"' {
+			var yaml string
+			if err := json.Unmarshal(raw, &yaml); err != nil {
+				runError(w, 400, "INVALID_WORKFLOW")
+				return
+			}
+			raw = []byte(yaml)
+		}
+		graph, err := compileWorkflow(raw)
+		if err != nil {
+			runError(w, 400, "INVALID_WORKFLOW")
+			return
+		}
+		created, err := store.createWorkflow(r.Context(), localTenant, req.ID, version, graph)
 		if err != nil {
 			runError(w, 503, "STORAGE_UNAVAILABLE")
 			return
@@ -52,7 +74,7 @@ func registerRunRoutes(mux *http.ServeMux, store runStore) {
 			runError(w, 409, "WORKFLOW_EXISTS")
 			return
 		}
-		writeJSON(w, 201, []byte(fmt.Sprintf(`{"id":%q,"version":1}`, req.ID)))
+		writeJSON(w, 201, []byte(fmt.Sprintf(`{"id":%q,"version":%d,"definition_hash":%q}`, req.ID, version, graph.Hash)))
 	}))
 
 	mux.HandleFunc("POST /v1/workflows/{id}/runs", localRoute(func(w http.ResponseWriter, r *http.Request) {
@@ -75,6 +97,8 @@ func registerRunRoutes(mux *http.ServeMux, store runStore) {
 			runError(w, 503, "STORAGE_UNAVAILABLE")
 		case status == "missing":
 			runError(w, 404, "WORKFLOW_VERSION_NOT_FOUND")
+		case status == "inputs":
+			runError(w, 400, "INVALID_WORKFLOW_INPUTS")
 		case status == "conflict":
 			runError(w, 409, "IDEMPOTENCY_CONFLICT")
 		default:

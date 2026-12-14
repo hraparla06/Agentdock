@@ -1,4 +1,4 @@
-.PHONY: build test test-unit test-race test-integration ci up down demo
+.PHONY: build test test-unit test-race test-integration test-e2e ci up down demo
 
 build:
 	go build -trimpath -o build/agentdock ./services/gateway
@@ -25,4 +25,6 @@ up:
 down:
 	docker compose --profile core down
 
-demo: test-integration
+test-e2e: test-integration
+
+demo: test-e2e

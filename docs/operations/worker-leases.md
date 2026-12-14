@@ -20,8 +20,7 @@ Reaping an expired running lease records the attempt as expired and moves
 the task to reconciliation.
 
 `make demo` starts two deterministic worker replicas on the isolated Compose
-network and waits for eight explicit fixture tasks to complete. Fixture
+network and waits for a four-task fixture graph to complete. Fixture
 workers exercise the same PostgreSQL claim and recovery operations directly.
 They only claim tasks marked with the fixture capability and perform no
-external actions. The workflow compiler and production worker transport are
-outside this slice.
+external actions. The production worker transport is outside this slice.

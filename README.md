@@ -2,7 +2,7 @@
 
 AgentDock is a local-first platform for durable agent workflows. The current
 development foundation provides a Go gateway, PostgreSQL migrations, and
-database-aware health checks, durable workflow run records, and fenced worker leases. The [target architecture and execution flows](docs/diagrams/target-architecture.md)
+database-aware health checks, durable workflow run records, and fenced worker leases, and durable fixture workflow graphs. The [target architecture and execution flows](docs/diagrams/target-architecture.md)
 describe the planned workflow engine, scheduler, and agent runtime.
 
 ## Current architecture
@@ -40,7 +40,7 @@ and requires no model downloads or service accounts.
 
 ```sh
 make ci   # Validate Compose, build Go, and run vet and unit tests
-make demo # Run an isolated Compose smoke test with database loss and recovery
+make demo # Run a fixture DAG and exercise PostgreSQL loss and recovery
 ```
 
 See [execution storage](docs/operations/execution-storage.md) for the local run API, migration, and recovery details. See [worker leases](docs/operations/worker-leases.md) for the coordinator and fixture replicas.

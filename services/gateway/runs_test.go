@@ -14,7 +14,7 @@ type runFixture struct {
 	hash   string
 }
 
-func (*runFixture) createWorkflow(context.Context, string, string, json.RawMessage) (bool, error) {
+func (*runFixture) createWorkflow(context.Context, string, string, int, compiledWorkflow) (bool, error) {
 	return true, nil
 }
 
