@@ -32,10 +32,9 @@
   ephemeral host port, and disposable volume.
 - [x] Verify Compose configuration, build, vet, unit tests, race tests,
   and whitespace.
-- [ ] Run the live smoke test against a fresh Compose volume. This session
-  was denied access to the Docker daemon socket.
-- [ ] Create both commits after live verification. This session was denied
-  permission to write the Git index.
+- [x] Run the live smoke test against a fresh Compose volume. Local Docker
+  verified migration replay and readiness changing from 200 to 503 to 200.
+- [x] Verify both foundation commits on local main (`ca1f395` and `5daad63`).
 
 ## Invariants and failure cases
 

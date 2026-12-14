@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -88,13 +89,7 @@ func (db database) Migrate(ctx context.Context) error {
 }
 
 func (db database) run(ctx context.Context, input io.Reader, reportSQL bool) error {
-	cmd := exec.CommandContext(ctx, "psql", "-X", "-w", "-q", "-v", "ON_ERROR_STOP=1", "-f", "-")
-	for _, entry := range os.Environ() {
-		if !strings.HasPrefix(entry, "PG") {
-			cmd.Env = append(cmd.Env, entry)
-		}
-	}
-	cmd.Env = append(cmd.Env, db.env...)
+	cmd := db.command(ctx)
 	cmd.Stdin = input
 	if reportSQL {
 		cmd.Stderr = os.Stderr
@@ -163,4 +158,31 @@ INSERT INTO agentdock.schema_migrations (version, checksum) VALUES ('%s', '%s');
 	}
 	script.WriteString("COMMIT;\n")
 	return script.String(), nil
+}
+
+func (db database) command(ctx context.Context, options ...string) *exec.Cmd {
+	args := []string{"-X", "-w", "-q", "-v", "ON_ERROR_STOP=1"}
+	args = append(args, options...)
+	args = append(args, "-f", "-")
+	cmd := exec.CommandContext(ctx, "psql", args...)
+	for _, entry := range os.Environ() {
+		if !strings.HasPrefix(entry, "PG") {
+			cmd.Env = append(cmd.Env, entry)
+		}
+	}
+	cmd.Env = append(cmd.Env, db.env...)
+	return cmd
+}
+
+func (db database) query(ctx context.Context, sql string) ([]byte, error) {
+	cmd := db.command(ctx, "-A", "-t")
+	cmd.Stdin = strings.NewReader(sql)
+	out, err := cmd.Output()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err != nil {
+		return nil, fmt.Errorf("execution storage query failed: %w", err)
+	}
+	return bytes.TrimSpace(out), nil
 }
