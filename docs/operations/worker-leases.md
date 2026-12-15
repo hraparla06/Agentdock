@@ -43,3 +43,11 @@ generated from `worker/v1/coordinator.proto` with protoc's `--python_out`.
 The Go coordinator must remain on loopback for this fixture. The live
 Python client test requires grpcio and protobuf wheels. The offline
 worker test uses the standard library.
+
+Run the live Go/Python recovery check with
+`sh scripts/test-worker-recovery.sh`. It seeds an isolated PostgreSQL
+volume, starts the loopback coordinator, and runs two Python worker
+processes. The first exits after a confirmed checkpoint write. The test
+expires its lease, and the second must finish attempt two using the
+original checkpoint. The test asserts the durable output and checkpoint
+count. Docker builds the test image with pinned gRPC dependencies.
