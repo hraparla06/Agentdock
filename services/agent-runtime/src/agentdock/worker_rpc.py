@@ -8,7 +8,8 @@ CAPABILITY = "model-fixture"
 
 
 class WorkerRPC:
-    def __init__(self, channel, messages, worker_id):
+    def __init__(self, channel, messages, worker_id, *, capability=CAPABILITY):
+        self._capability = capability
         self._worker_id = worker_id
         self._messages = messages
         self._calls = {}
@@ -16,6 +17,8 @@ class WorkerRPC:
             ("RegisterWorker", "RegisterWorkerResponse"), ("ClaimTask", "ClaimTaskResponse"),
             ("StartTask", "StartTaskResponse"), ("ReadCheckpoint", "CheckpointResponse"),
             ("SaveCheckpoint", "CheckpointResponse"), ("CompleteTask", "CompleteTaskResponse"),
+            ("ClaimToolOperation", "ToolOperationResponse"),
+            ("FinishToolOperation", "ToolOperationResponse"),
         ):
             self._calls[name] = channel.unary_unary(
                 SERVICE + name,
@@ -25,12 +28,12 @@ class WorkerRPC:
 
     async def register(self):
         return await self._calls["RegisterWorker"](self._messages.RegisterWorkerRequest(
-            worker_id=self._worker_id, capacity=1, capabilities=[CAPABILITY]), timeout=3)
+            worker_id=self._worker_id, capacity=1, capabilities=[self._capability]), timeout=3)
 
     async def claim(self):
         reply = await self._calls["ClaimTask"](self._messages.ClaimTaskRequest(
             worker_id=self._worker_id, lease_duration_ms=60000,
-            required_capability=CAPABILITY), timeout=3)
+            required_capability=self._capability), timeout=3)
         if not reply.HasField("lease"):
             return None
         return SimpleNamespace(handle=reply.lease.handle,
@@ -60,3 +63,32 @@ class WorkerRPC:
             handle=handle, outcome=self._messages.COMPLETION_OUTCOME_SUCCEEDED), timeout=3)
         if result.state != "SUCCEEDED":
             raise RuntimeError(f"coordinator settled task as {result.state}")
+
+    def _operation_request(self, handle, step, tool, arguments):
+        return self._messages.ClaimToolOperationRequest(
+            handle=handle, step=step, tool=tool,
+            arguments_json=json.dumps(arguments, allow_nan=False).encode(),
+        )
+
+    def _operation_reply(self, reply):
+        dispositions = {
+            self._messages.TOOL_OPERATION_DISPOSITION_EXECUTE: "execute",
+            self._messages.TOOL_OPERATION_DISPOSITION_RECONCILE: "reconcile",
+            self._messages.TOOL_OPERATION_DISPOSITION_COMPLETE: "complete",
+        }
+        return SimpleNamespace(
+            disposition=dispositions[reply.disposition],
+            operation_id=reply.operation_id,
+            result=json.loads(reply.result_json) if reply.result_json else None,
+        )
+
+    async def claim_tool(self, handle, step, tool, arguments):
+        request = self._operation_request(handle, step, tool, arguments)
+        return self._operation_reply(await self._calls["ClaimToolOperation"](request, timeout=3))
+
+    async def finish_tool(self, handle, step, tool, arguments, result):
+        request = self._messages.FinishToolOperationRequest(
+            operation=self._operation_request(handle, step, tool, arguments),
+            result_json=json.dumps(result, allow_nan=False).encode(),
+        )
+        return self._operation_reply(await self._calls["FinishToolOperation"](request, timeout=3))

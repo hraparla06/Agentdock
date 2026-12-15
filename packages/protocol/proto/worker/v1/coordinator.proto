@@ -14,6 +14,8 @@ service WorkerCoordinator {
   rpc CompleteTask(CompleteTaskRequest) returns (CompleteTaskResponse);
   rpc ReadCheckpoint(ReadCheckpointRequest) returns (CheckpointResponse);
   rpc SaveCheckpoint(SaveCheckpointRequest) returns (CheckpointResponse);
+  rpc ClaimToolOperation(ClaimToolOperationRequest) returns (ToolOperationResponse);
+  rpc FinishToolOperation(FinishToolOperationRequest) returns (ToolOperationResponse);
   rpc ReapExpired(ReapExpiredRequest) returns (ReapExpiredResponse);
 }
 
@@ -125,4 +127,30 @@ message Checkpoint {
 
 message CheckpointResponse {
   Checkpoint checkpoint = 1;
+}
+
+message ClaimToolOperationRequest {
+  LeaseHandle handle = 1;
+  string step = 2;
+  string tool = 3;
+  bytes arguments_json = 4;
+}
+
+message FinishToolOperationRequest {
+  ClaimToolOperationRequest operation = 1;
+  bytes result_json = 2;
+}
+
+enum ToolOperationDisposition {
+  TOOL_OPERATION_DISPOSITION_UNSPECIFIED = 0;
+  TOOL_OPERATION_DISPOSITION_EXECUTE = 1;
+  TOOL_OPERATION_DISPOSITION_RECONCILE = 2;
+  TOOL_OPERATION_DISPOSITION_COMPLETE = 3;
+}
+
+message ToolOperationResponse {
+  ToolOperationDisposition disposition = 1;
+  string operation_id = 2;
+  string argument_hash = 3;
+  bytes result_json = 4;
 }

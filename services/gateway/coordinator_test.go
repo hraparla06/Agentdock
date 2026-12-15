@@ -46,4 +46,16 @@ func TestCoordinatorRejectsMalformedLeaseRequests(t *testing.T) {
 		t.Fatalf("malformed checkpoint write: %v", err)
 	}
 
+	if _, err := client.ClaimToolOperation(ctx, &pb.ClaimToolOperationRequest{}); status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("unfenced tool claim: %v", err)
+	}
+	if _, err := client.FinishToolOperation(ctx, &pb.FinishToolOperationRequest{
+		Operation: &pb.ClaimToolOperationRequest{
+			Handle: &pb.LeaseHandle{TaskId: "61616161-6161-4161-8161-616161616161", WorkerId: "worker", Attempt: 1, Fence: 1, Version: 1},
+			Step:   "count", Tool: "fixture-counter", ArgumentsJson: []byte("{}"),
+		},
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("missing tool result: %v", err)
+	}
+
 }
