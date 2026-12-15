@@ -4,7 +4,7 @@ import asyncio
 import json
 from urllib.parse import urlsplit
 
-from .models import ModelRequest
+from .models import ModelRequest, ProviderReply
 
 
 class ProviderFailure(RuntimeError):
@@ -85,4 +85,13 @@ class LocalProvider:
             raise ProviderFailure("model returned an invalid structured response") from exc
         if not isinstance(decoded, dict):
             raise ProviderFailure("model returned a non-object response")
-        return decoded
+        if self._backend == "ollama":
+            usage, input_key, output_key = result, "prompt_eval_count", "eval_count"
+        else:
+            usage, input_key, output_key = result.get("usage"), "prompt_tokens", "completion_tokens"
+        return ProviderReply(decoded, token_count(usage, input_key), token_count(usage, output_key))
+
+
+def token_count(usage, name):
+    value = usage.get(name) if isinstance(usage, dict) else None
+    return value if type(value) is int and value >= 0 else None

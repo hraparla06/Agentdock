@@ -16,8 +16,15 @@ class ModelRequest:
     fields: Mapping[str, type]
 
 
+@dataclass(frozen=True)
+class ProviderReply:
+    result: Mapping[str, object]
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
 class ModelProvider(Protocol):
-    async def generate(self, request: ModelRequest) -> Mapping[str, object]: ...
+    async def generate(self, request: ModelRequest) -> Mapping[str, object] | ProviderReply: ...
 
 
 class FixtureProvider:
@@ -37,6 +44,9 @@ class ModelUsage:
     rejected: int
     in_flight: int
     queued: int
+    input_tokens: int
+    output_tokens: int
+    replies_with_token_counts: int
 
 
 class ModelGateway:
@@ -50,6 +60,7 @@ class ModelGateway:
         self._slots = asyncio.Semaphore(concurrency)
         self._admitted = 0
         self._active = 0
+        self._input_tokens = self._output_tokens = self._replies_with_token_counts = 0
         self._succeeded = self._failed = self._timed_out = self._cancelled = self._rejected = 0
 
     @property
@@ -57,6 +68,7 @@ class ModelGateway:
         return ModelUsage(
             self._succeeded, self._failed, self._timed_out, self._cancelled,
             self._rejected, self._active, self._admitted - self._active,
+            self._input_tokens, self._output_tokens, self._replies_with_token_counts,
         )
 
     async def generate(self, request: ModelRequest, *, timeout: float) -> dict[str, object]:
@@ -71,7 +83,15 @@ class ModelGateway:
                 async with self._slots:
                     self._active += 1
                     try:
-                        result = dict(await self._provider.generate(snapshot))
+                        reply = await self._provider.generate(snapshot)
+                        if isinstance(reply, ProviderReply):
+                            if reply.input_tokens is not None or reply.output_tokens is not None:
+                                self._replies_with_token_counts += 1
+                                self._input_tokens += reply.input_tokens or 0
+                                self._output_tokens += reply.output_tokens or 0
+                            result = dict(reply.result)
+                        else:
+                            result = dict(reply)
                         if result.keys() != fields.keys() or any(
                             type(result[name]) is not kind for name, kind in fields.items()
                         ):
@@ -91,3 +111,23 @@ class ModelGateway:
             raise
         finally:
             self._admitted -= 1
+
+
+class ModelRouter:
+    """Discover configured capabilities and dispatch to an explicit model."""
+
+    def __init__(self, routes: Mapping[str, tuple[ModelGateway, frozenset[str]]]):
+        self._routes = dict(routes)
+
+    def available(self, capability: str) -> tuple[str, ...]:
+        return tuple(sorted(
+            name for name, (_, supported) in self._routes.items() if capability in supported
+        ))
+
+    async def generate(
+        self, model: str, capability: str, request: ModelRequest, *, timeout: float
+    ) -> dict[str, object]:
+        route = self._routes.get(model)
+        if route is None or capability not in route[1]:
+            raise LookupError("model is not configured for the requested capability")
+        return await route[0].generate(request, timeout=timeout)

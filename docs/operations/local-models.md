@@ -42,4 +42,13 @@ Use the same query and environment for the pooled driver comparison.
 
 The six offline model tests pass. Live Ollama inference with `qwen3.5:4b`
 returned and validated a structured result. llama.cpp has offline contract
-coverage. Live llama.cpp and provider token accounting remain unverified.
+coverage. Live llama.cpp inference remains unverified.
+
+Gateway usage also totals provider-reported input and output tokens.
+Missing or invalid counts are omitted. Fixture calls without counts stay
+visible in the request totals.
+
+The router lists explicitly configured capability labels and sends requests
+to a named model. Missing capabilities and unavailable providers fail
+without falling back to another model. Capability labels come from local
+configuration.

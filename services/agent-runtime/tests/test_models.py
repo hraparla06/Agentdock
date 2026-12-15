@@ -93,3 +93,41 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(gateway.usage.rejected, 1)
         self.assertEqual(gateway.usage.in_flight, 0)
         self.assertEqual(gateway.usage.queued, 0)
+
+    async def test_provider_token_accounting(self):
+        from agentdock.local_models import LocalProvider
+
+        async def ollama(url, body):
+            return {"response": '{"summary":"ok"}', "prompt_eval_count": 12, "eval_count": 3}
+
+        async def llama(url, body):
+            return {"choices": [{"message": {"content": '{"summary":"ok"}'}}],
+                    "usage": {"prompt_tokens": 7, "completion_tokens": 0}}
+
+        request = ModelRequest("test", {"summary": str})
+        for backend, post, expected in (
+            ("ollama", ollama, (12, 3)), ("llama.cpp", llama, (7, 0))
+        ):
+            gateway = ModelGateway(LocalProvider(backend, "fixture", post=post), concurrency=1)
+            self.assertEqual(await gateway.generate(request, timeout=1), {"summary": "ok"})
+            usage = gateway.usage
+            self.assertEqual((usage.input_tokens, usage.output_tokens), expected)
+            self.assertEqual(usage.replies_with_token_counts, 1)
+
+        fixture = ModelGateway(FixtureProvider({"summary": "ok"}), concurrency=1)
+        await fixture.generate(request, timeout=1)
+        self.assertEqual(fixture.usage.replies_with_token_counts, 0)
+
+    async def test_capability_routing_and_no_implicit_fallback(self):
+        from agentdock.models import ModelRouter
+
+        structured = ModelGateway(FixtureProvider({"summary": "ok"}), concurrency=1)
+        router = ModelRouter({"local": (structured, frozenset({"structured"}))})
+        request = ModelRequest("test", {"summary": str})
+        self.assertEqual(router.available("structured"), ("local",))
+        self.assertEqual(await router.generate("local", "structured", request, timeout=1),
+                         {"summary": "ok"})
+        with self.assertRaises(LookupError):
+            await router.generate("missing", "structured", request, timeout=1)
+        with self.assertRaises(LookupError):
+            await router.generate("local", "vision", request, timeout=1)
