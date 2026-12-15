@@ -60,6 +60,13 @@ docker run --rm --network "${COMPOSE_PROJECT_NAME}_default" \
     --env 'AGENTDOCK_TEST_DATABASE_URL=postgresql://agentdock:agentdock-local@postgres:5432/agentdock?sslmode=disable' \
     agentdock-integration:local -test.run '^Test(ExecutionStorage|WorkerLeases|WorkflowGraph|Checkpoint|Recovery|EventDelivery|PostgresTransport|Scheduler|SharedScheduler|Schedule|Trigger)Integration$' -test.v
 
+if [ "${AGENTDOCK_BENCH_DATABASE:-0}" = 1 ]; then
+    docker run --rm --network "${COMPOSE_PROJECT_NAME}_default" \
+        --env 'AGENTDOCK_TEST_DATABASE_URL=postgresql://agentdock:agentdock-local@postgres:5432/agentdock?sslmode=disable' \
+        agentdock-integration:local -test.run '^$' -test.bench '^BenchmarkPostgresSubprocess$' \
+        -test.benchtime 30x -test.count 3 -test.benchmem
+fi
+
 curl -fsS --max-time 5 -H 'Content-Type: application/json' \
     --data-binary @examples/fixture-diamond.json "http://$gateway/v1/workflows" >/dev/null
 submit() {

@@ -1,0 +1,45 @@
+# Local model adapters
+
+Run the offline contract tests from the repository root:
+
+```sh
+PYTHONPATH=services/agent-runtime/src python3 -B -m unittest discover -s services/agent-runtime/tests
+```
+
+The model gateway validates the requested result fields and rejects new
+requests when all execution slots are occupied. Each call has a deadline.
+The local adapters use curl on a numeric loopback address, disable proxies
+and redirects, and stop the HTTP subprocess on cancellation. Use an
+installed model name and a running Ollama or llama.cpp server. The
+default origins are `http://127.0.0.1:11434` and `http://127.0.0.1:8081`,
+respectively. The fixture path needs neither a server nor a download.
+
+Set a finite queue limit to accept waiting requests. The request deadline
+includes time spent in the queue. Gateway usage counters are local to the
+process and track successes, failures, timeouts, cancellations, overload
+rejections, and current queue depth.
+
+Capture the PostgreSQL subprocess baseline on the isolated integration
+stack with `AGENTDOCK_BENCH_DATABASE=1 make test-integration`. This runs
+three 30-query samples against the same store used by the integration
+suite. Each operation includes launching psql and opening a connection.
+This measures the existing boundary before any pooled driver change.
+
+## PostgreSQL subprocess baseline
+
+The live integration run passed all 11 tests. On Linux ARM64 in Docker
+Desktop, three samples of 30 sequential `SELECT 1` calls produced:
+
+| Sample | ns/op | B/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| 1 | 16,582,079 | 41,697 | 99 |
+| 2 | 15,760,686 | 41,175 | 97 |
+| 3 | 15,139,235 | 41,042 | 97 |
+
+Median elapsed time was 15.76 ms per operation. This includes the psql
+subprocess and connection setup. Allocation counts are for the Go process.
+Use the same query and environment for the pooled driver comparison.
+
+The six offline model tests pass. Live Ollama inference with `qwen3.5:4b`
+returned and validated a structured result. llama.cpp has offline contract
+coverage. Live llama.cpp and provider token accounting remain unverified.
