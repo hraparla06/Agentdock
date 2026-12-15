@@ -237,6 +237,7 @@ func (x *ClaimTaskRequest) GetLeaseDurationMs() int64 {
 type ClaimTaskResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Lease         *Lease                 `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
+	Task          *ClaimedTask           `protobuf:"bytes,2,opt,name=task,proto3" json:"task,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -274,6 +275,13 @@ func (*ClaimTaskResponse) Descriptor() ([]byte, []int) {
 func (x *ClaimTaskResponse) GetLease() *Lease {
 	if x != nil {
 		return x.Lease
+	}
+	return nil
+}
+
+func (x *ClaimTaskResponse) GetTask() *ClaimedTask {
+	if x != nil {
+		return x.Task
 	}
 	return nil
 }
@@ -790,6 +798,306 @@ func (x *ReapExpiredResponse) GetReaped() int32 {
 	return 0
 }
 
+type ClaimedTask struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	RunId              string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	TaskKey            string                 `protobuf:"bytes,2,opt,name=task_key,json=taskKey,proto3" json:"task_key,omitempty"`
+	WorkflowId         string                 `protobuf:"bytes,3,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	WorkflowVersion    int32                  `protobuf:"varint,4,opt,name=workflow_version,json=workflowVersion,proto3" json:"workflow_version,omitempty"`
+	TaskDefinitionJson []byte                 `protobuf:"bytes,5,opt,name=task_definition_json,json=taskDefinitionJson,proto3" json:"task_definition_json,omitempty"`
+	RunInputsJson      []byte                 `protobuf:"bytes,6,opt,name=run_inputs_json,json=runInputsJson,proto3" json:"run_inputs_json,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ClaimedTask) Reset() {
+	*x = ClaimedTask{}
+	mi := &file_worker_v1_coordinator_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimedTask) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimedTask) ProtoMessage() {}
+
+func (x *ClaimedTask) ProtoReflect() protoreflect.Message {
+	mi := &file_worker_v1_coordinator_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimedTask.ProtoReflect.Descriptor instead.
+func (*ClaimedTask) Descriptor() ([]byte, []int) {
+	return file_worker_v1_coordinator_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ClaimedTask) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *ClaimedTask) GetTaskKey() string {
+	if x != nil {
+		return x.TaskKey
+	}
+	return ""
+}
+
+func (x *ClaimedTask) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
+}
+
+func (x *ClaimedTask) GetWorkflowVersion() int32 {
+	if x != nil {
+		return x.WorkflowVersion
+	}
+	return 0
+}
+
+func (x *ClaimedTask) GetTaskDefinitionJson() []byte {
+	if x != nil {
+		return x.TaskDefinitionJson
+	}
+	return nil
+}
+
+func (x *ClaimedTask) GetRunInputsJson() []byte {
+	if x != nil {
+		return x.RunInputsJson
+	}
+	return nil
+}
+
+type ReadCheckpointRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Handle        *LeaseHandle           `protobuf:"bytes,1,opt,name=handle,proto3" json:"handle,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadCheckpointRequest) Reset() {
+	*x = ReadCheckpointRequest{}
+	mi := &file_worker_v1_coordinator_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadCheckpointRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadCheckpointRequest) ProtoMessage() {}
+
+func (x *ReadCheckpointRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_worker_v1_coordinator_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadCheckpointRequest.ProtoReflect.Descriptor instead.
+func (*ReadCheckpointRequest) Descriptor() ([]byte, []int) {
+	return file_worker_v1_coordinator_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ReadCheckpointRequest) GetHandle() *LeaseHandle {
+	if x != nil {
+		return x.Handle
+	}
+	return nil
+}
+
+type SaveCheckpointRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Handle        *LeaseHandle           `protobuf:"bytes,1,opt,name=handle,proto3" json:"handle,omitempty"`
+	Step          string                 `protobuf:"bytes,2,opt,name=step,proto3" json:"step,omitempty"`
+	ResultJson    []byte                 `protobuf:"bytes,3,opt,name=result_json,json=resultJson,proto3" json:"result_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveCheckpointRequest) Reset() {
+	*x = SaveCheckpointRequest{}
+	mi := &file_worker_v1_coordinator_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveCheckpointRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveCheckpointRequest) ProtoMessage() {}
+
+func (x *SaveCheckpointRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_worker_v1_coordinator_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveCheckpointRequest.ProtoReflect.Descriptor instead.
+func (*SaveCheckpointRequest) Descriptor() ([]byte, []int) {
+	return file_worker_v1_coordinator_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SaveCheckpointRequest) GetHandle() *LeaseHandle {
+	if x != nil {
+		return x.Handle
+	}
+	return nil
+}
+
+func (x *SaveCheckpointRequest) GetStep() string {
+	if x != nil {
+		return x.Step
+	}
+	return ""
+}
+
+func (x *SaveCheckpointRequest) GetResultJson() []byte {
+	if x != nil {
+		return x.ResultJson
+	}
+	return nil
+}
+
+type Checkpoint struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sequence      int64                  `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	Step          string                 `protobuf:"bytes,2,opt,name=step,proto3" json:"step,omitempty"`
+	Attempt       int32                  `protobuf:"varint,3,opt,name=attempt,proto3" json:"attempt,omitempty"`
+	ResultJson    []byte                 `protobuf:"bytes,4,opt,name=result_json,json=resultJson,proto3" json:"result_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Checkpoint) Reset() {
+	*x = Checkpoint{}
+	mi := &file_worker_v1_coordinator_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Checkpoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Checkpoint) ProtoMessage() {}
+
+func (x *Checkpoint) ProtoReflect() protoreflect.Message {
+	mi := &file_worker_v1_coordinator_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Checkpoint.ProtoReflect.Descriptor instead.
+func (*Checkpoint) Descriptor() ([]byte, []int) {
+	return file_worker_v1_coordinator_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *Checkpoint) GetSequence() int64 {
+	if x != nil {
+		return x.Sequence
+	}
+	return 0
+}
+
+func (x *Checkpoint) GetStep() string {
+	if x != nil {
+		return x.Step
+	}
+	return ""
+}
+
+func (x *Checkpoint) GetAttempt() int32 {
+	if x != nil {
+		return x.Attempt
+	}
+	return 0
+}
+
+func (x *Checkpoint) GetResultJson() []byte {
+	if x != nil {
+		return x.ResultJson
+	}
+	return nil
+}
+
+type CheckpointResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Checkpoint    *Checkpoint            `protobuf:"bytes,1,opt,name=checkpoint,proto3" json:"checkpoint,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckpointResponse) Reset() {
+	*x = CheckpointResponse{}
+	mi := &file_worker_v1_coordinator_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckpointResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckpointResponse) ProtoMessage() {}
+
+func (x *CheckpointResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_worker_v1_coordinator_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckpointResponse.ProtoReflect.Descriptor instead.
+func (*CheckpointResponse) Descriptor() ([]byte, []int) {
+	return file_worker_v1_coordinator_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CheckpointResponse) GetCheckpoint() *Checkpoint {
+	if x != nil {
+		return x.Checkpoint
+	}
+	return nil
+}
+
 var File_worker_v1_coordinator_proto protoreflect.FileDescriptor
 
 const file_worker_v1_coordinator_proto_rawDesc = "" +
@@ -803,9 +1111,10 @@ const file_worker_v1_coordinator_proto_rawDesc = "" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\"[\n" +
 	"\x10ClaimTaskRequest\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12*\n" +
-	"\x11lease_duration_ms\x18\x02 \x01(\x03R\x0fleaseDurationMs\"E\n" +
+	"\x11lease_duration_ms\x18\x02 \x01(\x03R\x0fleaseDurationMs\"{\n" +
 	"\x11ClaimTaskResponse\x120\n" +
-	"\x05lease\x18\x01 \x01(\v2\x1a.agentdock.worker.v1.LeaseR\x05lease\"\x8d\x01\n" +
+	"\x05lease\x18\x01 \x01(\v2\x1a.agentdock.worker.v1.LeaseR\x05lease\x124\n" +
+	"\x04task\x18\x02 \x01(\v2 .agentdock.worker.v1.ClaimedTaskR\x04task\"\x8d\x01\n" +
 	"\vLeaseHandle\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x1b\n" +
 	"\tworker_id\x18\x02 \x01(\tR\bworkerId\x12\x18\n" +
@@ -835,20 +1144,48 @@ const file_worker_v1_coordinator_proto_rawDesc = "" +
 	"\x12ReapExpiredRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\"-\n" +
 	"\x13ReapExpiredResponse\x12\x16\n" +
-	"\x06reaped\x18\x01 \x01(\x05R\x06reaped*\xbd\x01\n" +
+	"\x06reaped\x18\x01 \x01(\x05R\x06reaped\"\xe5\x01\n" +
+	"\vClaimedTask\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x19\n" +
+	"\btask_key\x18\x02 \x01(\tR\ataskKey\x12\x1f\n" +
+	"\vworkflow_id\x18\x03 \x01(\tR\n" +
+	"workflowId\x12)\n" +
+	"\x10workflow_version\x18\x04 \x01(\x05R\x0fworkflowVersion\x120\n" +
+	"\x14task_definition_json\x18\x05 \x01(\fR\x12taskDefinitionJson\x12&\n" +
+	"\x0frun_inputs_json\x18\x06 \x01(\fR\rrunInputsJson\"Q\n" +
+	"\x15ReadCheckpointRequest\x128\n" +
+	"\x06handle\x18\x01 \x01(\v2 .agentdock.worker.v1.LeaseHandleR\x06handle\"\x86\x01\n" +
+	"\x15SaveCheckpointRequest\x128\n" +
+	"\x06handle\x18\x01 \x01(\v2 .agentdock.worker.v1.LeaseHandleR\x06handle\x12\x12\n" +
+	"\x04step\x18\x02 \x01(\tR\x04step\x12\x1f\n" +
+	"\vresult_json\x18\x03 \x01(\fR\n" +
+	"resultJson\"w\n" +
+	"\n" +
+	"Checkpoint\x12\x1a\n" +
+	"\bsequence\x18\x01 \x01(\x03R\bsequence\x12\x12\n" +
+	"\x04step\x18\x02 \x01(\tR\x04step\x12\x18\n" +
+	"\aattempt\x18\x03 \x01(\x05R\aattempt\x12\x1f\n" +
+	"\vresult_json\x18\x04 \x01(\fR\n" +
+	"resultJson\"U\n" +
+	"\x12CheckpointResponse\x12?\n" +
+	"\n" +
+	"checkpoint\x18\x01 \x01(\v2\x1f.agentdock.worker.v1.CheckpointR\n" +
+	"checkpoint*\xbd\x01\n" +
 	"\x11CompletionOutcome\x12\"\n" +
 	"\x1eCOMPLETION_OUTCOME_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCOMPLETION_OUTCOME_SUCCEEDED\x10\x01\x12\x1d\n" +
 	"\x19COMPLETION_OUTCOME_FAILED\x10\x02\x12 \n" +
 	"\x1cCOMPLETION_OUTCOME_RETRYABLE\x10\x03\x12!\n" +
-	"\x1dCOMPLETION_OUTCOME_WAIT_TIMER\x10\x042\xdc\x04\n" +
+	"\x1dCOMPLETION_OUTCOME_WAIT_TIMER\x10\x042\xaa\x06\n" +
 	"\x11WorkerCoordinator\x12i\n" +
 	"\x0eRegisterWorker\x12*.agentdock.worker.v1.RegisterWorkerRequest\x1a+.agentdock.worker.v1.RegisterWorkerResponse\x12Z\n" +
 	"\tClaimTask\x12%.agentdock.worker.v1.ClaimTaskRequest\x1a&.agentdock.worker.v1.ClaimTaskResponse\x12]\n" +
 	"\n" +
 	"RenewLease\x12&.agentdock.worker.v1.RenewLeaseRequest\x1a'.agentdock.worker.v1.RenewLeaseResponse\x12Z\n" +
 	"\tStartTask\x12%.agentdock.worker.v1.StartTaskRequest\x1a&.agentdock.worker.v1.StartTaskResponse\x12c\n" +
-	"\fCompleteTask\x12(.agentdock.worker.v1.CompleteTaskRequest\x1a).agentdock.worker.v1.CompleteTaskResponse\x12`\n" +
+	"\fCompleteTask\x12(.agentdock.worker.v1.CompleteTaskRequest\x1a).agentdock.worker.v1.CompleteTaskResponse\x12e\n" +
+	"\x0eReadCheckpoint\x12*.agentdock.worker.v1.ReadCheckpointRequest\x1a'.agentdock.worker.v1.CheckpointResponse\x12e\n" +
+	"\x0eSaveCheckpoint\x12*.agentdock.worker.v1.SaveCheckpointRequest\x1a'.agentdock.worker.v1.CheckpointResponse\x12`\n" +
 	"\vReapExpired\x12'.agentdock.worker.v1.ReapExpiredRequest\x1a(.agentdock.worker.v1.ReapExpiredResponseBLZJgithub.com/hraparla06/Agentdock/packages/protocol/proto/worker/v1;workerv1b\x06proto3"
 
 var (
@@ -864,7 +1201,7 @@ func file_worker_v1_coordinator_proto_rawDescGZIP() []byte {
 }
 
 var file_worker_v1_coordinator_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_worker_v1_coordinator_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_worker_v1_coordinator_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_worker_v1_coordinator_proto_goTypes = []any{
 	(CompletionOutcome)(0),         // 0: agentdock.worker.v1.CompletionOutcome
 	(*RegisterWorkerRequest)(nil),  // 1: agentdock.worker.v1.RegisterWorkerRequest
@@ -881,35 +1218,48 @@ var file_worker_v1_coordinator_proto_goTypes = []any{
 	(*CompleteTaskResponse)(nil),   // 12: agentdock.worker.v1.CompleteTaskResponse
 	(*ReapExpiredRequest)(nil),     // 13: agentdock.worker.v1.ReapExpiredRequest
 	(*ReapExpiredResponse)(nil),    // 14: agentdock.worker.v1.ReapExpiredResponse
-	(*timestamppb.Timestamp)(nil),  // 15: google.protobuf.Timestamp
+	(*ClaimedTask)(nil),            // 15: agentdock.worker.v1.ClaimedTask
+	(*ReadCheckpointRequest)(nil),  // 16: agentdock.worker.v1.ReadCheckpointRequest
+	(*SaveCheckpointRequest)(nil),  // 17: agentdock.worker.v1.SaveCheckpointRequest
+	(*Checkpoint)(nil),             // 18: agentdock.worker.v1.Checkpoint
+	(*CheckpointResponse)(nil),     // 19: agentdock.worker.v1.CheckpointResponse
+	(*timestamppb.Timestamp)(nil),  // 20: google.protobuf.Timestamp
 }
 var file_worker_v1_coordinator_proto_depIdxs = []int32{
 	6,  // 0: agentdock.worker.v1.ClaimTaskResponse.lease:type_name -> agentdock.worker.v1.Lease
-	5,  // 1: agentdock.worker.v1.Lease.handle:type_name -> agentdock.worker.v1.LeaseHandle
-	15, // 2: agentdock.worker.v1.Lease.expires_at:type_name -> google.protobuf.Timestamp
-	5,  // 3: agentdock.worker.v1.RenewLeaseRequest.handle:type_name -> agentdock.worker.v1.LeaseHandle
-	6,  // 4: agentdock.worker.v1.RenewLeaseResponse.lease:type_name -> agentdock.worker.v1.Lease
-	5,  // 5: agentdock.worker.v1.StartTaskRequest.handle:type_name -> agentdock.worker.v1.LeaseHandle
-	6,  // 6: agentdock.worker.v1.StartTaskResponse.lease:type_name -> agentdock.worker.v1.Lease
-	5,  // 7: agentdock.worker.v1.CompleteTaskRequest.handle:type_name -> agentdock.worker.v1.LeaseHandle
-	0,  // 8: agentdock.worker.v1.CompleteTaskRequest.outcome:type_name -> agentdock.worker.v1.CompletionOutcome
-	1,  // 9: agentdock.worker.v1.WorkerCoordinator.RegisterWorker:input_type -> agentdock.worker.v1.RegisterWorkerRequest
-	3,  // 10: agentdock.worker.v1.WorkerCoordinator.ClaimTask:input_type -> agentdock.worker.v1.ClaimTaskRequest
-	7,  // 11: agentdock.worker.v1.WorkerCoordinator.RenewLease:input_type -> agentdock.worker.v1.RenewLeaseRequest
-	9,  // 12: agentdock.worker.v1.WorkerCoordinator.StartTask:input_type -> agentdock.worker.v1.StartTaskRequest
-	11, // 13: agentdock.worker.v1.WorkerCoordinator.CompleteTask:input_type -> agentdock.worker.v1.CompleteTaskRequest
-	13, // 14: agentdock.worker.v1.WorkerCoordinator.ReapExpired:input_type -> agentdock.worker.v1.ReapExpiredRequest
-	2,  // 15: agentdock.worker.v1.WorkerCoordinator.RegisterWorker:output_type -> agentdock.worker.v1.RegisterWorkerResponse
-	4,  // 16: agentdock.worker.v1.WorkerCoordinator.ClaimTask:output_type -> agentdock.worker.v1.ClaimTaskResponse
-	8,  // 17: agentdock.worker.v1.WorkerCoordinator.RenewLease:output_type -> agentdock.worker.v1.RenewLeaseResponse
-	10, // 18: agentdock.worker.v1.WorkerCoordinator.StartTask:output_type -> agentdock.worker.v1.StartTaskResponse
-	12, // 19: agentdock.worker.v1.WorkerCoordinator.CompleteTask:output_type -> agentdock.worker.v1.CompleteTaskResponse
-	14, // 20: agentdock.worker.v1.WorkerCoordinator.ReapExpired:output_type -> agentdock.worker.v1.ReapExpiredResponse
-	15, // [15:21] is the sub-list for method output_type
-	9,  // [9:15] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	15, // 1: agentdock.worker.v1.ClaimTaskResponse.task:type_name -> agentdock.worker.v1.ClaimedTask
+	5,  // 2: agentdock.worker.v1.Lease.handle:type_name -> agentdock.worker.v1.LeaseHandle
+	20, // 3: agentdock.worker.v1.Lease.expires_at:type_name -> google.protobuf.Timestamp
+	5,  // 4: agentdock.worker.v1.RenewLeaseRequest.handle:type_name -> agentdock.worker.v1.LeaseHandle
+	6,  // 5: agentdock.worker.v1.RenewLeaseResponse.lease:type_name -> agentdock.worker.v1.Lease
+	5,  // 6: agentdock.worker.v1.StartTaskRequest.handle:type_name -> agentdock.worker.v1.LeaseHandle
+	6,  // 7: agentdock.worker.v1.StartTaskResponse.lease:type_name -> agentdock.worker.v1.Lease
+	5,  // 8: agentdock.worker.v1.CompleteTaskRequest.handle:type_name -> agentdock.worker.v1.LeaseHandle
+	0,  // 9: agentdock.worker.v1.CompleteTaskRequest.outcome:type_name -> agentdock.worker.v1.CompletionOutcome
+	5,  // 10: agentdock.worker.v1.ReadCheckpointRequest.handle:type_name -> agentdock.worker.v1.LeaseHandle
+	5,  // 11: agentdock.worker.v1.SaveCheckpointRequest.handle:type_name -> agentdock.worker.v1.LeaseHandle
+	18, // 12: agentdock.worker.v1.CheckpointResponse.checkpoint:type_name -> agentdock.worker.v1.Checkpoint
+	1,  // 13: agentdock.worker.v1.WorkerCoordinator.RegisterWorker:input_type -> agentdock.worker.v1.RegisterWorkerRequest
+	3,  // 14: agentdock.worker.v1.WorkerCoordinator.ClaimTask:input_type -> agentdock.worker.v1.ClaimTaskRequest
+	7,  // 15: agentdock.worker.v1.WorkerCoordinator.RenewLease:input_type -> agentdock.worker.v1.RenewLeaseRequest
+	9,  // 16: agentdock.worker.v1.WorkerCoordinator.StartTask:input_type -> agentdock.worker.v1.StartTaskRequest
+	11, // 17: agentdock.worker.v1.WorkerCoordinator.CompleteTask:input_type -> agentdock.worker.v1.CompleteTaskRequest
+	16, // 18: agentdock.worker.v1.WorkerCoordinator.ReadCheckpoint:input_type -> agentdock.worker.v1.ReadCheckpointRequest
+	17, // 19: agentdock.worker.v1.WorkerCoordinator.SaveCheckpoint:input_type -> agentdock.worker.v1.SaveCheckpointRequest
+	13, // 20: agentdock.worker.v1.WorkerCoordinator.ReapExpired:input_type -> agentdock.worker.v1.ReapExpiredRequest
+	2,  // 21: agentdock.worker.v1.WorkerCoordinator.RegisterWorker:output_type -> agentdock.worker.v1.RegisterWorkerResponse
+	4,  // 22: agentdock.worker.v1.WorkerCoordinator.ClaimTask:output_type -> agentdock.worker.v1.ClaimTaskResponse
+	8,  // 23: agentdock.worker.v1.WorkerCoordinator.RenewLease:output_type -> agentdock.worker.v1.RenewLeaseResponse
+	10, // 24: agentdock.worker.v1.WorkerCoordinator.StartTask:output_type -> agentdock.worker.v1.StartTaskResponse
+	12, // 25: agentdock.worker.v1.WorkerCoordinator.CompleteTask:output_type -> agentdock.worker.v1.CompleteTaskResponse
+	19, // 26: agentdock.worker.v1.WorkerCoordinator.ReadCheckpoint:output_type -> agentdock.worker.v1.CheckpointResponse
+	19, // 27: agentdock.worker.v1.WorkerCoordinator.SaveCheckpoint:output_type -> agentdock.worker.v1.CheckpointResponse
+	14, // 28: agentdock.worker.v1.WorkerCoordinator.ReapExpired:output_type -> agentdock.worker.v1.ReapExpiredResponse
+	21, // [21:29] is the sub-list for method output_type
+	13, // [13:21] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_worker_v1_coordinator_proto_init() }
@@ -923,7 +1273,7 @@ func file_worker_v1_coordinator_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_worker_v1_coordinator_proto_rawDesc), len(file_worker_v1_coordinator_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   14,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

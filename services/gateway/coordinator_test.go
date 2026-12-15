@@ -37,4 +37,13 @@ func TestCoordinatorRejectsMalformedLeaseRequests(t *testing.T) {
 	if _, err := client.StartTask(ctx, &pb.StartTaskRequest{}); status.Code(err) != codes.FailedPrecondition {
 		t.Fatalf("missing token: %v", err)
 	}
+	if _, err := client.ReadCheckpoint(ctx, &pb.ReadCheckpointRequest{}); status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("unfenced checkpoint read: %v", err)
+	}
+	if _, err := client.SaveCheckpoint(ctx, &pb.SaveCheckpointRequest{
+		Handle: &pb.LeaseHandle{Attempt: 1}, Step: "model-decision", ResultJson: []byte("invalid"),
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("malformed checkpoint write: %v", err)
+	}
+
 }

@@ -24,3 +24,9 @@ network and waits for a four-task fixture graph to complete. Fixture
 workers exercise the same PostgreSQL claim and recovery operations directly.
 They only claim tasks marked with the fixture capability and perform no
 external actions. The production worker transport is outside this slice.
+
+WorkerCoordinator v1 claims now include the run ID, pinned workflow version,
+task definition, and run inputs. Checkpoint RPCs require a running lease
+handle and reuse the transactional checkpoint checks. These RPCs remain
+within the local loopback trust boundary. Remote identity and the Python
+worker still need their own integration coverage.

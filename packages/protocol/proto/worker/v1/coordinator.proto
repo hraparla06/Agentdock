@@ -12,6 +12,8 @@ service WorkerCoordinator {
   rpc RenewLease(RenewLeaseRequest) returns (RenewLeaseResponse);
   rpc StartTask(StartTaskRequest) returns (StartTaskResponse);
   rpc CompleteTask(CompleteTaskRequest) returns (CompleteTaskResponse);
+  rpc ReadCheckpoint(ReadCheckpointRequest) returns (CheckpointResponse);
+  rpc SaveCheckpoint(SaveCheckpointRequest) returns (CheckpointResponse);
   rpc ReapExpired(ReapExpiredRequest) returns (ReapExpiredResponse);
 }
 
@@ -34,6 +36,7 @@ message ClaimTaskRequest {
 // An absent lease means no eligible task was available.
 message ClaimTaskResponse {
   Lease lease = 1;
+  ClaimedTask task = 2;
 }
 
 message LeaseHandle {
@@ -91,4 +94,34 @@ message ReapExpiredRequest {
 
 message ReapExpiredResponse {
   int32 reaped = 1;
+}
+
+message ClaimedTask {
+  string run_id = 1;
+  string task_key = 2;
+  string workflow_id = 3;
+  int32 workflow_version = 4;
+  bytes task_definition_json = 5;
+  bytes run_inputs_json = 6;
+}
+
+message ReadCheckpointRequest {
+  LeaseHandle handle = 1;
+}
+
+message SaveCheckpointRequest {
+  LeaseHandle handle = 1;
+  string step = 2;
+  bytes result_json = 3;
+}
+
+message Checkpoint {
+  int64 sequence = 1;
+  string step = 2;
+  int32 attempt = 3;
+  bytes result_json = 4;
+}
+
+message CheckpointResponse {
+  Checkpoint checkpoint = 1;
 }

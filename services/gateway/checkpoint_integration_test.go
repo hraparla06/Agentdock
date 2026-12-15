@@ -44,11 +44,16 @@ VALUES ('checkpoint-test','61616161-6161-4161-8161-616161616161','QUEUED','{"typ
 
 	start := func() *taskLease {
 		t.Helper()
-		lease, err := db.claimTask(ctx, tenant, worker, time.Minute)
-		if err != nil || lease == nil {
-			t.Fatalf("claim: %+v, %v", lease, err)
+		reply, err := db.claimWorkerPayload(ctx, tenant, worker, time.Minute)
+		if err != nil || reply.GetLease() == nil || reply.GetTask().GetWorkflowVersion() != 1 ||
+			reply.GetTask().GetWorkflowId() != "fixture" {
+			t.Fatalf("claim payload: %+v %v", reply, err)
 		}
-		active, err := db.mutateLease(ctx, tenant, *lease, "start", 0)
+		lease, err := checkpointLease(reply.GetLease().GetHandle())
+		if err != nil {
+			t.Fatal(err)
+		}
+		active, err := db.mutateLease(ctx, tenant, lease, "start", 0)
 		if err != nil {
 			t.Fatal(err)
 		}

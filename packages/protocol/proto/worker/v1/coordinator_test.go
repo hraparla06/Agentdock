@@ -37,7 +37,7 @@ func TestClaimLeaseRoundTrip(t *testing.T) {
 }
 
 func TestWorkerCoordinatorMethods(t *testing.T) {
-	want := []string{"RegisterWorker", "ClaimTask", "RenewLease", "StartTask", "CompleteTask", "ReapExpired"}
+	want := []string{"RegisterWorker", "ClaimTask", "RenewLease", "StartTask", "CompleteTask", "ReadCheckpoint", "SaveCheckpoint", "ReapExpired"}
 	service := File_worker_v1_coordinator_proto.Services().ByName("WorkerCoordinator")
 	if service == nil {
 		t.Fatal("worker coordinator service missing")

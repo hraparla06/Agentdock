@@ -25,7 +25,7 @@ func serveCoordinator(ctx context.Context, db database) error {
 	if err != nil {
 		return err
 	}
-	server := grpc.NewServer(grpc.MaxRecvMsgSize(32 << 10))
+	server := grpc.NewServer(grpc.MaxRecvMsgSize(72 << 10))
 	pb.RegisterWorkerCoordinatorServer(server, coordinator{db: db})
 	done := make(chan struct{})
 	defer close(done)
@@ -92,11 +92,8 @@ func (c coordinator) ClaimTask(ctx context.Context, req *pb.ClaimTaskRequest) (*
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	lease, err := c.db.claimTask(ctx, localTenant, req.GetWorkerId(), duration)
-	if err != nil {
-		return nil, coordinatorError(err)
-	}
-	return &pb.ClaimTaskResponse{Lease: leaseMessage(lease)}, nil
+	reply, err := c.db.claimWorkerPayload(ctx, localTenant, req.GetWorkerId(), duration)
+	return reply, coordinatorError(err)
 }
 
 func (c coordinator) mutate(ctx context.Context, h *pb.LeaseHandle, action string, duration time.Duration) (*taskLease, error) {

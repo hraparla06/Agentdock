@@ -23,6 +23,8 @@ const (
 	WorkerCoordinator_RenewLease_FullMethodName     = "/agentdock.worker.v1.WorkerCoordinator/RenewLease"
 	WorkerCoordinator_StartTask_FullMethodName      = "/agentdock.worker.v1.WorkerCoordinator/StartTask"
 	WorkerCoordinator_CompleteTask_FullMethodName   = "/agentdock.worker.v1.WorkerCoordinator/CompleteTask"
+	WorkerCoordinator_ReadCheckpoint_FullMethodName = "/agentdock.worker.v1.WorkerCoordinator/ReadCheckpoint"
+	WorkerCoordinator_SaveCheckpoint_FullMethodName = "/agentdock.worker.v1.WorkerCoordinator/SaveCheckpoint"
 	WorkerCoordinator_ReapExpired_FullMethodName    = "/agentdock.worker.v1.WorkerCoordinator/ReapExpired"
 )
 
@@ -35,6 +37,8 @@ type WorkerCoordinatorClient interface {
 	RenewLease(ctx context.Context, in *RenewLeaseRequest, opts ...grpc.CallOption) (*RenewLeaseResponse, error)
 	StartTask(ctx context.Context, in *StartTaskRequest, opts ...grpc.CallOption) (*StartTaskResponse, error)
 	CompleteTask(ctx context.Context, in *CompleteTaskRequest, opts ...grpc.CallOption) (*CompleteTaskResponse, error)
+	ReadCheckpoint(ctx context.Context, in *ReadCheckpointRequest, opts ...grpc.CallOption) (*CheckpointResponse, error)
+	SaveCheckpoint(ctx context.Context, in *SaveCheckpointRequest, opts ...grpc.CallOption) (*CheckpointResponse, error)
 	ReapExpired(ctx context.Context, in *ReapExpiredRequest, opts ...grpc.CallOption) (*ReapExpiredResponse, error)
 }
 
@@ -96,6 +100,26 @@ func (c *workerCoordinatorClient) CompleteTask(ctx context.Context, in *Complete
 	return out, nil
 }
 
+func (c *workerCoordinatorClient) ReadCheckpoint(ctx context.Context, in *ReadCheckpointRequest, opts ...grpc.CallOption) (*CheckpointResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckpointResponse)
+	err := c.cc.Invoke(ctx, WorkerCoordinator_ReadCheckpoint_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerCoordinatorClient) SaveCheckpoint(ctx context.Context, in *SaveCheckpointRequest, opts ...grpc.CallOption) (*CheckpointResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckpointResponse)
+	err := c.cc.Invoke(ctx, WorkerCoordinator_SaveCheckpoint_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *workerCoordinatorClient) ReapExpired(ctx context.Context, in *ReapExpiredRequest, opts ...grpc.CallOption) (*ReapExpiredResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ReapExpiredResponse)
@@ -115,6 +139,8 @@ type WorkerCoordinatorServer interface {
 	RenewLease(context.Context, *RenewLeaseRequest) (*RenewLeaseResponse, error)
 	StartTask(context.Context, *StartTaskRequest) (*StartTaskResponse, error)
 	CompleteTask(context.Context, *CompleteTaskRequest) (*CompleteTaskResponse, error)
+	ReadCheckpoint(context.Context, *ReadCheckpointRequest) (*CheckpointResponse, error)
+	SaveCheckpoint(context.Context, *SaveCheckpointRequest) (*CheckpointResponse, error)
 	ReapExpired(context.Context, *ReapExpiredRequest) (*ReapExpiredResponse, error)
 	mustEmbedUnimplementedWorkerCoordinatorServer()
 }
@@ -140,6 +166,12 @@ func (UnimplementedWorkerCoordinatorServer) StartTask(context.Context, *StartTas
 }
 func (UnimplementedWorkerCoordinatorServer) CompleteTask(context.Context, *CompleteTaskRequest) (*CompleteTaskResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CompleteTask not implemented")
+}
+func (UnimplementedWorkerCoordinatorServer) ReadCheckpoint(context.Context, *ReadCheckpointRequest) (*CheckpointResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ReadCheckpoint not implemented")
+}
+func (UnimplementedWorkerCoordinatorServer) SaveCheckpoint(context.Context, *SaveCheckpointRequest) (*CheckpointResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SaveCheckpoint not implemented")
 }
 func (UnimplementedWorkerCoordinatorServer) ReapExpired(context.Context, *ReapExpiredRequest) (*ReapExpiredResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ReapExpired not implemented")
@@ -255,6 +287,42 @@ func _WorkerCoordinator_CompleteTask_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkerCoordinator_ReadCheckpoint_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReadCheckpointRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerCoordinatorServer).ReadCheckpoint(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerCoordinator_ReadCheckpoint_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerCoordinatorServer).ReadCheckpoint(ctx, req.(*ReadCheckpointRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerCoordinator_SaveCheckpoint_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveCheckpointRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerCoordinatorServer).SaveCheckpoint(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerCoordinator_SaveCheckpoint_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerCoordinatorServer).SaveCheckpoint(ctx, req.(*SaveCheckpointRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkerCoordinator_ReapExpired_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ReapExpiredRequest)
 	if err := dec(in); err != nil {
@@ -299,6 +367,14 @@ var WorkerCoordinator_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CompleteTask",
 			Handler:    _WorkerCoordinator_CompleteTask_Handler,
+		},
+		{
+			MethodName: "ReadCheckpoint",
+			Handler:    _WorkerCoordinator_ReadCheckpoint_Handler,
+		},
+		{
+			MethodName: "SaveCheckpoint",
+			Handler:    _WorkerCoordinator_SaveCheckpoint_Handler,
 		},
 		{
 			MethodName: "ReapExpired",
