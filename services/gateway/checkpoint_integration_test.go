@@ -35,16 +35,20 @@ INSERT INTO agentdock.workflow_versions (tenant_id,workflow_id,version,definitio
 VALUES ('checkpoint-test','fixture',1,'{}');
 INSERT INTO agentdock.workflow_runs (tenant_id,id,workflow_id,workflow_version,request_hash,idempotency_key)
 VALUES ('checkpoint-test','61616161-6161-4161-8161-616161616161','fixture',1,repeat('c',64),'checkpoint-test');
-INSERT INTO agentdock.tasks (tenant_id,run_id,state,task_definition)
-VALUES ('checkpoint-test','61616161-6161-4161-8161-616161616161','QUEUED','{"type":"fixture"}');
+INSERT INTO agentdock.tasks (tenant_id,run_id,state,task_definition,requirements)
+VALUES ('checkpoint-test','61616161-6161-4161-8161-616161616161','QUEUED','{"type":"fixture"}',ARRAY['model-fixture']);
 `)
-	if err := db.registerWorker(ctx, tenant, worker, 1, nil); err != nil {
+	if err := db.registerWorker(ctx, tenant, worker, 1, []string{"model-fixture"}); err != nil {
 		t.Fatal(err)
+	}
+
+	if reply, err := db.claimWorkerPayload(ctx, tenant, worker, time.Minute, "wrong-pool"); err != nil || reply.GetLease() != nil {
+		t.Fatalf("claim filter did not exclude task: %+v %v", reply, err)
 	}
 
 	start := func() *taskLease {
 		t.Helper()
-		reply, err := db.claimWorkerPayload(ctx, tenant, worker, time.Minute)
+		reply, err := db.claimWorkerPayload(ctx, tenant, worker, time.Minute, "model-fixture")
 		if err != nil || reply.GetLease() == nil || reply.GetTask().GetWorkflowVersion() != 1 ||
 			reply.GetTask().GetWorkflowId() != "fixture" {
 			t.Fatalf("claim payload: %+v %v", reply, err)

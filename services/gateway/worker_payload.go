@@ -13,12 +13,12 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func (db database) claimWorkerPayload(ctx context.Context, tenant, worker string, duration time.Duration) (*pb.ClaimTaskResponse, error) {
-	if !requestKey.MatchString(worker) || !validLeaseDuration(duration) {
+func (db database) claimWorkerPayload(ctx context.Context, tenant, worker string, duration time.Duration, requiredCapability string) (*pb.ClaimTaskResponse, error) {
+	if !requestKey.MatchString(worker) || !validLeaseDuration(duration) || (requiredCapability != "" && !requestKey.MatchString(requiredCapability)) {
 		return nil, errWorkerConfig
 	}
-	out, err := db.query(ctx, fmt.Sprintf("SELECT agentdock.claim_worker_payload(%s,%s,%d);",
-		sqlText(tenant), sqlText(worker), duration.Milliseconds()))
+	out, err := db.query(ctx, fmt.Sprintf("SELECT agentdock.claim_worker_payload(%s,%s,%d,NULLIF(%s,''));",
+		sqlText(tenant), sqlText(worker), duration.Milliseconds(), sqlText(requiredCapability)))
 	if err != nil {
 		return nil, err
 	}

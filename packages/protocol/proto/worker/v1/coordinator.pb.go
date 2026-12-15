@@ -182,11 +182,12 @@ func (x *RegisterWorkerResponse) GetWorkerId() string {
 }
 
 type ClaimTaskRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	WorkerId        string                 `protobuf:"bytes,1,opt,name=worker_id,json=workerId,proto3" json:"worker_id,omitempty"`
-	LeaseDurationMs int64                  `protobuf:"varint,2,opt,name=lease_duration_ms,json=leaseDurationMs,proto3" json:"lease_duration_ms,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	WorkerId           string                 `protobuf:"bytes,1,opt,name=worker_id,json=workerId,proto3" json:"worker_id,omitempty"`
+	LeaseDurationMs    int64                  `protobuf:"varint,2,opt,name=lease_duration_ms,json=leaseDurationMs,proto3" json:"lease_duration_ms,omitempty"`
+	RequiredCapability string                 `protobuf:"bytes,3,opt,name=required_capability,json=requiredCapability,proto3" json:"required_capability,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ClaimTaskRequest) Reset() {
@@ -231,6 +232,13 @@ func (x *ClaimTaskRequest) GetLeaseDurationMs() int64 {
 		return x.LeaseDurationMs
 	}
 	return 0
+}
+
+func (x *ClaimTaskRequest) GetRequiredCapability() string {
+	if x != nil {
+		return x.RequiredCapability
+	}
+	return ""
 }
 
 // An absent lease means no eligible task was available.
@@ -1108,10 +1116,11 @@ const file_worker_v1_coordinator_proto_rawDesc = "" +
 	"\bcapacity\x18\x02 \x01(\x05R\bcapacity\x12\"\n" +
 	"\fcapabilities\x18\x03 \x03(\tR\fcapabilities\"5\n" +
 	"\x16RegisterWorkerResponse\x12\x1b\n" +
-	"\tworker_id\x18\x01 \x01(\tR\bworkerId\"[\n" +
+	"\tworker_id\x18\x01 \x01(\tR\bworkerId\"\x8c\x01\n" +
 	"\x10ClaimTaskRequest\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12*\n" +
-	"\x11lease_duration_ms\x18\x02 \x01(\x03R\x0fleaseDurationMs\"{\n" +
+	"\x11lease_duration_ms\x18\x02 \x01(\x03R\x0fleaseDurationMs\x12/\n" +
+	"\x13required_capability\x18\x03 \x01(\tR\x12requiredCapability\"{\n" +
 	"\x11ClaimTaskResponse\x120\n" +
 	"\x05lease\x18\x01 \x01(\v2\x1a.agentdock.worker.v1.LeaseR\x05lease\x124\n" +
 	"\x04task\x18\x02 \x01(\v2 .agentdock.worker.v1.ClaimedTaskR\x04task\"\x8d\x01\n" +

@@ -92,7 +92,7 @@ func (c coordinator) ClaimTask(ctx context.Context, req *pb.ClaimTaskRequest) (*
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	reply, err := c.db.claimWorkerPayload(ctx, localTenant, req.GetWorkerId(), duration)
+	reply, err := c.db.claimWorkerPayload(ctx, localTenant, req.GetWorkerId(), duration, req.GetRequiredCapability())
 	return reply, coordinatorError(err)
 }
 

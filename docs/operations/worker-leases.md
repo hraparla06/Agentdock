@@ -30,3 +30,16 @@ task definition, and run inputs. Checkpoint RPCs require a running lease
 handle and reuse the transactional checkpoint checks. These RPCs remain
 within the local loopback trust boundary. Remote identity and the Python
 worker still need their own integration coverage.
+
+The Python fixture worker has an offline recovery test that drops the
+connection after saving a model decision. Its next attempt reads the
+saved decision and completes without making another model call. The
+Python RPC client claims only tasks explicitly marked `model-fixture`.
+Provision that capability on an isolated test task with a literal
+`input.prompt`. The regular Go fixture worker cannot claim that task.
+
+The client accepts a `grpc.aio` channel and Python protobuf messages
+generated from `worker/v1/coordinator.proto` with protoc's `--python_out`.
+The Go coordinator must remain on loopback for this fixture. The live
+Python client test requires grpcio and protobuf wheels. The offline
+worker test uses the standard library.
