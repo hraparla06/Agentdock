@@ -1,6 +1,8 @@
 """Interrupt an actual fixture worker at each tool operation boundary."""
 
 import asyncio
+import hashlib
+import os
 import sqlite3
 import sys
 from contextlib import closing
@@ -19,7 +21,8 @@ class Interrupted(Exception):
 
 class InterruptingWorker(WorkerRPC):
     def __init__(self, channel, phase):
-        super().__init__(channel, messages, phase, capability="tool-fixture")
+        super().__init__(channel, messages, phase, capability="tool-fixture",
+                         token=fixture_token(phase))
         self.phase = phase
 
     async def claim_tool(self, *args):
@@ -39,6 +42,11 @@ class InterruptingWorker(WorkerRPC):
         return operation
 
 
+def fixture_token(worker_id):
+    seed = os.environ["AGENTDOCK_FIXTURE_TOKEN"]
+    return hashlib.sha256(f"{seed}:{worker_id}".encode()).hexdigest()
+
+
 async def main(phase):
     path = "/effects/fixture.sqlite"
     provider = FixtureCounter(path)
@@ -51,7 +59,8 @@ async def main(phase):
                 SERVICE + "ReapExpired",
                 request_serializer=messages.ReapExpiredRequest.SerializeToString,
                 response_deserializer=messages.ReapExpiredResponse.FromString,
-            )(messages.ReapExpiredRequest(limit=1), timeout=3)
+            )(messages.ReapExpiredRequest(limit=1), timeout=3,
+              metadata=(("authorization", "Bearer " + os.environ["AGENTDOCK_REAPER_TOKEN"]),))
         started = perf_counter()
         try:
             ran = await run_tool_once(worker, provider)

@@ -33,7 +33,7 @@ func (c coordinator) toolOperation(ctx context.Context, req *pb.ClaimToolOperati
 	defer cancel()
 	out, err := c.db.query(ctx, fmt.Sprintf(
 		"SELECT agentdock.task_tool_operation(%s,%s::uuid,%s,%d,%d,%d,%s,%s,%s,%s::jsonb,%s::jsonb);",
-		sqlText(localTenant), sqlText(lease.TaskID), sqlText(lease.WorkerID), lease.Attempt, lease.Fence, lease.Version,
+		sqlText(workloadTenant(ctx)), sqlText(lease.TaskID), sqlText(lease.WorkerID), lease.Attempt, lease.Fence, lease.Version,
 		sqlText(action), sqlText(req.GetStep()), sqlText(req.GetTool()), sqlText(string(args)), sqlText(string(result))))
 	if err != nil {
 		return nil, coordinatorError(err)

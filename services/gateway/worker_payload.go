@@ -61,7 +61,7 @@ func (c coordinator) ReadCheckpoint(ctx context.Context, req *pb.ReadCheckpointR
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	saved, err := c.db.latestCheckpoint(ctx, localTenant, lease)
+	saved, err := c.db.latestCheckpoint(ctx, workloadTenant(ctx), lease)
 	return checkpointReply(saved, err)
 }
 
@@ -72,7 +72,7 @@ func (c coordinator) SaveCheckpoint(ctx context.Context, req *pb.SaveCheckpointR
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	saved, err := c.db.saveCheckpoint(ctx, localTenant, lease, req.GetStep(), req.GetResultJson())
+	saved, err := c.db.saveCheckpoint(ctx, workloadTenant(ctx), lease, req.GetStep(), req.GetResultJson())
 	return checkpointReply(saved, err)
 }
 

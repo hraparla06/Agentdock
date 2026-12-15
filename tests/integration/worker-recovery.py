@@ -1,6 +1,8 @@
 """Exercise the real Python worker against the Go coordinator."""
 
 import asyncio
+import hashlib
+import os
 import sys
 
 import grpc
@@ -33,19 +35,26 @@ class InterruptAfterSave(WorkerRPC):
         raise SimulatedDisconnect
 
 
+def fixture_token(worker_id):
+    seed = os.environ["AGENTDOCK_FIXTURE_TOKEN"]
+    return hashlib.sha256(f"{seed}:{worker_id}".encode()).hexdigest()
+
+
 async def main(phase):
     model = Model(phase)
     async with grpc.aio.insecure_channel("127.0.0.1:9090") as channel:
         await asyncio.wait_for(channel.channel_ready(), timeout=15)
         client_type = InterruptAfterSave if phase == "interrupt" else WorkerRPC
-        worker = client_type(channel, messages, "smoke-" + phase)
+        worker = client_type(channel, messages, "smoke-" + phase,
+                             token=fixture_token("smoke-" + phase))
         await worker.register()
         if phase == "resume":
             await channel.unary_unary(
                 "/agentdock.worker.v1.WorkerCoordinator/ReapExpired",
                 request_serializer=messages.ReapExpiredRequest.SerializeToString,
                 response_deserializer=messages.ReapExpiredResponse.FromString,
-            )(messages.ReapExpiredRequest(limit=1), timeout=3)
+            )(messages.ReapExpiredRequest(limit=1), timeout=3,
+              metadata=(("authorization", "Bearer " + os.environ["AGENTDOCK_REAPER_TOKEN"]),))
         try:
             ran = await run_once(worker, ModelGateway(model, concurrency=1))
         except SimulatedDisconnect:

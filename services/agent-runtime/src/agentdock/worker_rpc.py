@@ -8,7 +8,7 @@ CAPABILITY = "model-fixture"
 
 
 class WorkerRPC:
-    def __init__(self, channel, messages, worker_id, *, capability=CAPABILITY):
+    def __init__(self, channel, messages, worker_id, *, capability=CAPABILITY, token=None):
         self._capability = capability
         self._worker_id = worker_id
         self._messages = messages
@@ -20,11 +20,18 @@ class WorkerRPC:
             ("ClaimToolOperation", "ToolOperationResponse"),
             ("FinishToolOperation", "ToolOperationResponse"),
         ):
-            self._calls[name] = channel.unary_unary(
+            call = channel.unary_unary(
                 SERVICE + name,
                 request_serializer=lambda request: request.SerializeToString(),
                 response_deserializer=getattr(messages, response).FromString,
             )
+            if token is None:
+                self._calls[name] = call
+            else:
+                async def authorized(request, *, timeout, invoke=call):
+                    return await invoke(request, timeout=timeout,
+                                        metadata=(("authorization", "Bearer " + token),))
+                self._calls[name] = authorized
 
     async def register(self):
         return await self._calls["RegisterWorker"](self._messages.RegisterWorkerRequest(

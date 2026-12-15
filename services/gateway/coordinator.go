@@ -25,7 +25,7 @@ func serveCoordinator(ctx context.Context, db database) error {
 	if err != nil {
 		return err
 	}
-	server := grpc.NewServer(grpc.MaxRecvMsgSize(72 << 10))
+	server := grpc.NewServer(grpc.MaxRecvMsgSize(72<<10), grpc.UnaryInterceptor(workloadInterceptor(db.lookupWorkload)))
 	pb.RegisterWorkerCoordinatorServer(server, coordinator{db: db})
 	done := make(chan struct{})
 	defer close(done)
@@ -78,7 +78,7 @@ func leaseDuration(ms int64) (time.Duration, error) {
 func (c coordinator) RegisterWorker(ctx context.Context, req *pb.RegisterWorkerRequest) (*pb.RegisterWorkerResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	err := c.db.registerWorker(ctx, localTenant, req.GetWorkerId(), int(req.GetCapacity()), req.GetCapabilities())
+	err := c.db.registerWorker(ctx, workloadTenant(ctx), req.GetWorkerId(), int(req.GetCapacity()), req.GetCapabilities())
 	if err != nil {
 		return nil, coordinatorError(err)
 	}
@@ -92,7 +92,7 @@ func (c coordinator) ClaimTask(ctx context.Context, req *pb.ClaimTaskRequest) (*
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	reply, err := c.db.claimWorkerPayload(ctx, localTenant, req.GetWorkerId(), duration, req.GetRequiredCapability())
+	reply, err := c.db.claimWorkerPayload(ctx, workloadTenant(ctx), req.GetWorkerId(), duration, req.GetRequiredCapability())
 	return reply, coordinatorError(err)
 }
 
@@ -102,7 +102,7 @@ func (c coordinator) mutate(ctx context.Context, h *pb.LeaseHandle, action strin
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	lease, err := c.db.mutateLease(ctx, localTenant, taskLease{TaskID: h.GetTaskId(), WorkerID: h.GetWorkerId(),
+	lease, err := c.db.mutateLease(ctx, workloadTenant(ctx), taskLease{TaskID: h.GetTaskId(), WorkerID: h.GetWorkerId(),
 		Attempt: int32(h.GetAttempt()), Fence: h.GetFence(), Version: h.GetVersion()}, action, duration)
 	return lease, coordinatorError(err)
 }
@@ -171,7 +171,7 @@ func (c coordinator) ReapExpired(ctx context.Context, req *pb.ReapExpiredRequest
 	defer cancel()
 	var count int32
 	for count < limit {
-		reaped, err := c.db.reapTask(ctx, localTenant)
+		reaped, err := c.db.reapTask(ctx, workloadTenant(ctx))
 		if err != nil {
 			return nil, coordinatorError(err)
 		}

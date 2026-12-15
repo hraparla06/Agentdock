@@ -58,7 +58,7 @@ compose --profile events up --detach nats
 docker run --rm --network "${COMPOSE_PROJECT_NAME}_default" \
     --env 'AGENTDOCK_TEST_NATS_URL=nats://nats:4222' \
     --env 'AGENTDOCK_TEST_DATABASE_URL=postgresql://agentdock:agentdock-local@postgres:5432/agentdock?sslmode=disable' \
-    agentdock-integration:local -test.run '^Test(ExecutionStorage|WorkerLeases|WorkflowGraph|Checkpoint|ToolOperationLedger|Recovery|EventDelivery|PostgresTransport|Scheduler|SharedScheduler|Schedule|Trigger)Integration$' -test.v
+    agentdock-integration:local -test.run '^Test(ExecutionStorage|WorkerLeases|WorkflowGraph|Checkpoint|ToolOperationLedger|WorkloadIdentity|Recovery|EventDelivery|PostgresTransport|Scheduler|SharedScheduler|Schedule|Trigger)Integration$' -test.v
 
 if [ "${AGENTDOCK_BENCH_DATABASE:-0}" = 1 ]; then
     docker run --rm --network "${COMPOSE_PROJECT_NAME}_default" \

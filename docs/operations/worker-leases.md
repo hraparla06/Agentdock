@@ -1,10 +1,20 @@
 # Worker leases
 
-The local coordinator binds gRPC to `127.0.0.1:9090` when started with
-`agentdock coordinator`. It uses the local tenant and trusts processes with
-local access. The protobuf contract and generated Go bindings are under
-`packages/protocol/proto`. A separately authenticated worker transport is
-needed before deploying the coordinator beyond loopback.
+The coordinator binds gRPC to `127.0.0.1:9090` when started with
+`agentdock coordinator`. It requires a bearer credential for each RPC.
+A database record stores only the SHA-256 digest of a random 32-byte token
+(encoded as 64 lowercase hexadecimal characters) and binds it to a tenant,
+worker ID, capability set, and expiration. The coordinator derives the tenant
+from that record. Reaping requires its own permission. Rotate a token by
+replacing its digest and expiry, or revoke it by setting `revoked_at`. These
+changes affect subsequent requests. A request already authorized can finish
+within its RPC deadline. If capabilities are reduced, an existing worker
+registry entry with broader privileges must be updated before the worker can
+authenticate again.
+
+The recovery scripts provision short-lived credentials in isolated Compose
+projects. Remote deployment still requires an encrypted transport. The protobuf
+contract and generated Go bindings are under `packages/protocol/proto`.
 
 PostgreSQL serializes claims per worker for capacity accounting. A claim
 locks a run with `SKIP LOCKED`, then assigns the eligible task, creates its
