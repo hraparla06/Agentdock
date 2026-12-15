@@ -1,0 +1,93 @@
+"""Bounded model execution with a deterministic offline provider."""
+
+import asyncio
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Protocol
+
+
+class ModelBusy(RuntimeError):
+    """The model gateway has no available execution slot."""
+
+
+@dataclass(frozen=True)
+class ModelRequest:
+    prompt: str
+    fields: Mapping[str, type]
+
+
+class ModelProvider(Protocol):
+    async def generate(self, request: ModelRequest) -> Mapping[str, object]: ...
+
+
+class FixtureProvider:
+    def __init__(self, result: Mapping[str, object]):
+        self._result = dict(result)
+
+    async def generate(self, request: ModelRequest) -> Mapping[str, object]:
+        return dict(self._result)
+
+
+@dataclass(frozen=True)
+class ModelUsage:
+    succeeded: int
+    failed: int
+    timed_out: int
+    cancelled: int
+    rejected: int
+    in_flight: int
+    queued: int
+
+
+class ModelGateway:
+    """Bound admitted work and include queue time in the request deadline."""
+
+    def __init__(self, provider: ModelProvider, *, concurrency: int, queue_limit: int = 0):
+        if concurrency < 1 or queue_limit < 0:
+            raise ValueError("concurrency must be positive and queue limit nonnegative")
+        self._provider = provider
+        self._capacity = concurrency + queue_limit
+        self._slots = asyncio.Semaphore(concurrency)
+        self._admitted = 0
+        self._active = 0
+        self._succeeded = self._failed = self._timed_out = self._cancelled = self._rejected = 0
+
+    @property
+    def usage(self) -> ModelUsage:
+        return ModelUsage(
+            self._succeeded, self._failed, self._timed_out, self._cancelled,
+            self._rejected, self._active, self._admitted - self._active,
+        )
+
+    async def generate(self, request: ModelRequest, *, timeout: float) -> dict[str, object]:
+        if self._admitted >= self._capacity:
+            self._rejected += 1
+            raise ModelBusy("model capacity exhausted")
+        fields = dict(request.fields)
+        snapshot = ModelRequest(request.prompt, fields.copy())
+        self._admitted += 1
+        try:
+            async with asyncio.timeout(timeout):
+                async with self._slots:
+                    self._active += 1
+                    try:
+                        result = dict(await self._provider.generate(snapshot))
+                        if result.keys() != fields.keys() or any(
+                            type(result[name]) is not kind for name, kind in fields.items()
+                        ):
+                            raise ValueError("provider result does not match the requested fields")
+                    finally:
+                        self._active -= 1
+            self._succeeded += 1
+            return result
+        except TimeoutError:
+            self._timed_out += 1
+            raise
+        except asyncio.CancelledError:
+            self._cancelled += 1
+            raise
+        except Exception:
+            self._failed += 1
+            raise
+        finally:
+            self._admitted -= 1
