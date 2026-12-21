@@ -4,7 +4,11 @@ AgentDock automates recurring work with AI workflows that run on your own machin
 
 Use AgentDock to structure recurring jobs such as a weekly document brief. A workflow can fan out into one task per document, then start a summary task when all branches finish. Actions that require approval use a one-time grant tied to the exact tool call.
 
-[Run the demo](#run-the-demo) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Development](#development)
+![Home preview](docs/gallery/agentdock-app-home.webp)
+
+*Start a task, choose an agent, or pick up recent work.*
+
+[Run the demo](#run-the-demo) · [Console previews](#console-previews) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Development](#development)
 
 ## Run the demo
 
@@ -19,6 +23,22 @@ make demo
 Two fixture workers execute a four-task workflow. The first task releases two parallel branches, and the final task waits for both. The demo restarts PostgreSQL, verifies that the workflow run and timer survive, then consumes a saved approval and checks that replay is rejected. The demo runs without model downloads or API keys.
 
 To keep the local stack running, use `make up`. The workflow guide walks through submitting and inspecting a run over the API. [Workflow guide](docs/operations/workflow-graphs.md)
+
+## Console previews
+
+### Task execution
+
+![Task execution preview](docs/gallery/agentdock-app-task.webp)
+
+Follow a research request through progress updates to its report artifact.
+
+### Workflow builder
+
+![Workflow builder preview](docs/gallery/agentdock-app-workflow.webp)
+
+See how the research pipeline branches into parallel tasks and joins for synthesis.
+
+[View all eight console previews](docs/gallery/README.md)
 
 ## How it works
 
