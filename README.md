@@ -8,11 +8,11 @@ Use AgentDock to structure recurring jobs such as a weekly document brief. A wor
 
 [**▶ Play the product walkthrough (0:54)**](https://cdn.jsdelivr.net/gh/hraparla06/Agentdock@88e7571d2befcea334bd80f70a7a56f56de26472/docs/gallery/agentdock-walkthrough.mp4)
 
-*Illustrative walkthrough and screenshots use sample data.*
+*The console walkthrough and screenshots illustrate a research workflow with sample data.*
 
-[Run the demo](#run-the-demo) · [Console gallery](#console-gallery) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Development](#development)
+[Quickstart](#quickstart) · [Console gallery](#console-gallery) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Development](#development)
 
-## Run the demo
+## Quickstart
 
 You’ll need Docker with Compose v2 and Make.
 
@@ -22,7 +22,7 @@ cd Agentdock
 make demo
 ```
 
-Two fixture workers execute a four-task workflow. The first task releases two parallel branches, and the final task waits for both. The demo restarts PostgreSQL, verifies that the workflow run and timer survive, then consumes a saved approval and checks that replay is rejected. The demo runs without model downloads or API keys.
+The quickstart runs a four-task workflow across two workers using built-in test tasks. The first task releases two parallel branches, and the final task waits for both. The run restarts PostgreSQL to verify that workflow state and timers survive, then consumes a saved approval and checks that replay is rejected. No model downloads or API keys are required.
 
 To keep the local stack running, use `make up`. The workflow guide walks through submitting and inspecting a run over the API. [Workflow guide](docs/operations/workflow-graphs.md)
 
@@ -167,7 +167,6 @@ flowchart TB
 ```
 
 ## Development
-
 
 | Command | What it runs |
 | --- | --- |
