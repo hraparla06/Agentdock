@@ -4,7 +4,9 @@ AgentDock automates recurring work with AI workflows that run on your own machin
 
 Use AgentDock to structure recurring jobs such as a weekly document brief. A workflow can fan out into one task per document, then start a summary task when all branches finish. Actions that require approval use a one-time grant tied to the exact tool call.
 
-![Home preview](docs/gallery/agentdock-app-home.webp)
+[![Home preview](docs/gallery/agentdock-app-home.webp)](docs/gallery/agentdock-product-walkthrough.mp4)
+
+[**Watch the product walkthrough (54 sec)**](docs/gallery/agentdock-product-walkthrough.mp4)
 
 *Start a task, choose an agent, or pick up recent work.*
 
