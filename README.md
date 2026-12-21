@@ -8,7 +8,7 @@ Use AgentDock to structure recurring jobs such as a weekly document brief. A wor
 
 [**▶ Play the product walkthrough (0:54)**](https://cdn.jsdelivr.net/gh/hraparla06/Agentdock@d22c12368e784baec95086d58dc8d6330a992607/docs/gallery/agentdock-product-walkthrough.mp4)
 
-[Run the demo](#run-the-demo) · [Console previews](#console-previews) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Development](#development)
+[Run the demo](#run-the-demo) · [Console gallery](#console-gallery) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Development](#development)
 
 ## Run the demo
 
@@ -24,21 +24,21 @@ Two fixture workers execute a four-task workflow. The first task releases two pa
 
 To keep the local stack running, use `make up`. The workflow guide walks through submitting and inspecting a run over the API. [Workflow guide](docs/operations/workflow-graphs.md)
 
-## Console previews
+## Console gallery
 
 ### Task execution
 
-![Task execution preview](docs/gallery/agentdock-app-task.webp)
+![Task execution screenshot](docs/gallery/agentdock-app-task.webp)
 
 Follow a research request through progress updates to its report artifact.
 
 ### Workflow builder
 
-![Workflow builder preview](docs/gallery/agentdock-app-workflow.webp)
+![Workflow builder screenshot](docs/gallery/agentdock-app-workflow.webp)
 
 See how the research pipeline branches into parallel tasks and joins for synthesis.
 
-[View all eight console previews](docs/gallery/README.md)
+[View all eight console screenshots](docs/gallery/README.md)
 
 ## How it works
 
@@ -56,7 +56,7 @@ flowchart LR
 
 ## System architecture
 
-These diagrams show the full product design across client interfaces, worker execution, and external actions.
+These diagrams show how client interfaces, workers, and external actions fit together.
 
 ### Clients, API, and workflow engine
 
