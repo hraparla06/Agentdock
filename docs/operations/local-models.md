@@ -88,3 +88,8 @@ PYTHONPATH=services/agent-runtime/src python3 -m agentdock.research \\
 Verification compares each excerpt with its saved line range and reports an
 error if that text changed or the source was omitted. For extractive briefs it
 also checks that the findings match the cited excerpts.
+
+Use `--batch` with a JSON array of up to 32 queries to generate extractive
+briefs against the same source snapshot. Results follow the input query
+order, and each brief has its own source citations. Add `--output` to save
+the array to a new JSON file.
