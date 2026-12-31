@@ -1,0 +1,68 @@
+import json
+import sqlite3
+import subprocess
+import sys
+import unittest
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from agentdock.corpus import build_index, search_index
+
+
+class CorpusTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        self.index = self.directory / "index #?.sqlite3"
+        self.source = self.directory / "notes.md"
+        self.source.write_text("Lease expiry.\n\nLease fencing.\nFencing token.\n", encoding="utf-8")
+
+    def test_ranks_matches_and_preserves_stored_excerpt_after_source_disappears(self):
+        result = build_index(self.index, [self.source, self.source])
+        self.assertEqual(result, {"sources": 1, "passages": 3})
+        self.source.unlink()
+        self.assertEqual(search_index(self.index, 'LEASE "fencing"*', limit=1), [{
+            "source": str(self.source.resolve()),
+            "start_line": 3,
+            "end_line": 3,
+            "text": "Lease fencing.",
+        }])
+        self.assertEqual(search_index(self.index, "unknown"), [])
+
+    def test_rebuild_replaces_entire_snapshot_and_failed_rebuild_keeps_it(self):
+        build_index(self.index, [self.source])
+        replacement = self.directory / "replacement.txt"
+        replacement.write_text("Durable checkpoints.\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "regular file"):
+            build_index(self.index, [replacement, self.directory / "missing.txt"])
+        self.assertTrue(search_index(self.index, "lease"))
+
+        build_index(self.index, [replacement])
+        self.assertEqual(search_index(self.index, "lease"), [])
+        self.assertEqual(search_index(self.index, "checkpoints")[0]["source"],
+                         str(replacement.resolve()))
+
+    def test_preserves_unrelated_database_and_search_does_not_create_missing_index(self):
+        with self.assertRaises(sqlite3.OperationalError):
+            search_index(self.index, "lease")
+        self.assertFalse(self.index.exists())
+
+        with closing(sqlite3.connect(self.index)) as connection, connection:
+            connection.execute("CREATE TABLE unrelated (text)")
+        original = self.index.read_bytes()
+        with self.assertRaisesRegex(ValueError, "not an AgentDock corpus index"):
+            build_index(self.index, [self.source])
+        self.assertEqual(self.index.read_bytes(), original)
+
+    def test_cli_build_and_search_across_processes(self):
+        command = [sys.executable, "-B", "-m", "agentdock.corpus"]
+        build = subprocess.run([*command, "build", str(self.index), str(self.source)],
+                               capture_output=True, text=True)
+        self.assertEqual(build.returncode, 0, build.stderr)
+        self.assertEqual(json.loads(build.stdout), {"sources": 1, "passages": 3})
+        search = subprocess.run([*command, "search", str(self.index), "fencing token"],
+                                capture_output=True, text=True)
+        self.assertEqual(search.returncode, 0, search.stderr)
+        self.assertEqual(json.loads(search.stdout)[0]["start_line"], 4)

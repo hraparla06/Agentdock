@@ -1,0 +1,117 @@
+"""Build and search a persistent index of explicitly supplied local documents."""
+
+import argparse
+import json
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from .research import QUESTION_WORDS, WORDS, load_sources
+
+APPLICATION_ID = 0x41444350
+SCHEMA_VERSION = 1
+
+
+def _connect(index: Path, mode: str) -> sqlite3.Connection:
+    return sqlite3.connect(f"{index.absolute().as_uri()}?mode={mode}", uri=True)
+
+
+def _check_index(connection: sqlite3.Connection) -> None:
+    application_id, = connection.execute("PRAGMA application_id").fetchone()
+    if application_id != APPLICATION_ID:
+        raise ValueError("database is not an AgentDock corpus index")
+    version, = connection.execute("PRAGMA user_version").fetchone()
+    if version != SCHEMA_VERSION:
+        raise ValueError(f"unsupported corpus index version: {version}")
+
+
+def _write_index(index: Path, documents: dict[Path, list[str]], *, create: bool) -> int:
+    with closing(_connect(index, "rwc" if create else "rw")) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if create:
+            connection.execute("""
+                CREATE VIRTUAL TABLE passages USING fts5(
+                    source UNINDEXED, line UNINDEXED, text
+                )
+            """)
+            connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+            connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        else:
+            _check_index(connection)
+            connection.execute("DELETE FROM passages")
+        rows = (
+            (str(source), number, line)
+            for source, lines in documents.items()
+            for number, line in enumerate(lines, 1)
+            if line.strip()
+        )
+        return connection.executemany(
+            "INSERT INTO passages (source, line, text) VALUES (?, ?, ?)", rows,
+        ).rowcount
+
+
+def build_index(index: Path, sources: list[Path]) -> dict[str, int]:
+    """Replace the indexed snapshot with the supplied UTF-8 documents."""
+    documents = load_sources(sources)
+    if index.exists():
+        if any(index.samefile(source) for source in documents):
+            raise ValueError("the index and sources must be different files")
+        count = _write_index(index, documents, create=False)
+    else:
+        with TemporaryDirectory(dir=index.parent) as directory:
+            staged = Path(directory) / "corpus.sqlite3"
+            staged.touch(mode=0o600)
+            count = _write_index(staged, documents, create=True)
+            index.hardlink_to(staged)
+    return {"sources": len(documents), "passages": count}
+
+
+def search_index(index: Path, query: str, *, limit: int = 5) -> list[dict]:
+    """Return ranked excerpts with one-based, inclusive source line numbers."""
+    if len(query) > 1000 or not 1 <= limit <= 20:
+        raise ValueError("provide a searchable query of up to 1000 characters and a limit of 1–20")
+    terms = set(WORDS.findall(query.lower()))
+    if not terms:
+        raise ValueError("provide a searchable query")
+    terms = terms - QUESTION_WORDS or terms
+    expression = " OR ".join(f'"{term}"' for term in sorted(terms))
+    with closing(_connect(index, "ro")) as connection:
+        _check_index(connection)
+        rows = connection.execute("""
+            SELECT source, line, text
+            FROM passages
+            WHERE passages MATCH ?
+            ORDER BY bm25(passages), source, line
+            LIMIT ?
+        """, (expression, limit)).fetchall()
+    return [
+        {"source": source, "start_line": line, "end_line": line, "text": excerpt}
+        for source, line, excerpt in rows
+    ]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    build = commands.add_parser("build", help="index the supplied files, replacing any previous snapshot")
+    build.add_argument("index", type=Path)
+    build.add_argument("sources", nargs="+", type=Path)
+    search = commands.add_parser("search", help="search a saved index")
+    search.add_argument("index", type=Path)
+    search.add_argument("query")
+    search.add_argument("--limit", type=int, default=5)
+
+    args = parser.parse_args()
+    try:
+        if args.command == "build":
+            result = build_index(args.index, args.sources)
+        else:
+            result = search_index(args.index, args.query, limit=args.limit)
+    except (OSError, ValueError, sqlite3.Error) as error:
+        parser.error(str(error))
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
