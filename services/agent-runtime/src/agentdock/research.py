@@ -104,6 +104,15 @@ async def build_brief(query: str, sources: list[Path], gateway: ModelGateway, *,
     return {"summary": summary, "evidence": [passages[index - 1] for index in dict.fromkeys(citations)]}
 
 
+def extractive_brief(passages: list[dict]) -> dict:
+    """Build numbered findings from verbatim excerpts."""
+    return {
+        "findings": [{"text": passage["text"], "citation": number}
+                     for number, passage in enumerate(passages, 1)],
+        "evidence": passages,
+    }
+
+
 def save_report(output: Path, payload: str) -> None:
     """Publish a complete report without replacing an existing path."""
     with TemporaryDirectory(dir=output.parent) as directory:
@@ -119,7 +128,10 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=5)
     parser.add_argument("--context-lines", type=int, default=0,
                         help="include up to three neighboring lines on each side")
-    parser.add_argument("--backend", choices=("ollama", "llama.cpp"))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--extractive", action="store_true",
+                      help="build a cited brief from verbatim source text")
+    mode.add_argument("--backend", choices=("ollama", "llama.cpp"))
     parser.add_argument("--model", help="installed local model to use for a cited brief")
     parser.add_argument("--output", type=Path, help="save JSON to a new file")
     args = parser.parse_args()
@@ -133,6 +145,8 @@ def main() -> None:
         else:
             result = find_passages(args.query, args.sources, limit=args.limit,
                                    context_lines=args.context_lines)
+            if args.extractive:
+                result = extractive_brief(result)
         payload = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
         if args.output is None:
             print(payload, end="")

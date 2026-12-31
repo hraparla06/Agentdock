@@ -103,3 +103,27 @@ class EvidenceRankingTests(unittest.TestCase):
             matches = find_passages("how do the workers prevent stale writes", [source],
                                     context_lines=1, limit=2)
             self.assertEqual([match["start_line"] for match in matches], [3, 6])
+
+
+class ExtractiveBriefTests(unittest.TestCase):
+    def test_cli_preserves_source_qualifiers_in_structured_brief(self):
+        import json
+        import subprocess
+        import sys
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.md"
+            excerpt = "The coordinator rejects writes only when the fencing token is obsolete."
+            source.write_text(excerpt + "\n", encoding="utf-8")
+            command = [sys.executable, "-B", "-m", "agentdock.research",
+                       "fencing token", str(source), "--extractive"]
+            response = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(response.returncode, 0, response.stderr)
+            brief = json.loads(response.stdout)
+            self.assertEqual(brief["findings"], [{"text": excerpt, "citation": 1}])
+            self.assertEqual(brief["evidence"][0]["start_line"], 1)
+            conflicting = subprocess.run(
+                [*command, "--backend", "ollama", "--model", "unused"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(conflicting.returncode, 2)
