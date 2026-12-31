@@ -52,3 +52,19 @@ The router lists explicitly configured capability labels and sends requests
 to a named model. Missing capabilities and unavailable providers fail
 without falling back to another model. Capability labels come from local
 configuration.
+
+## Search local documents and generate a research brief
+
+Run from the repository root with Python 3.14. Supply UTF-8 text or
+Markdown files explicitly. The command returns JSON with excerpts and
+one-based line ranges.
+
+```sh
+PYTHONPATH=services/agent-runtime/src python3 -m agentdock.research \
+  'worker lease recovery' docs/operations/worker-leases.md --context-lines 1
+```
+
+To generate a brief, append `--backend ollama --model YOUR_MODEL` or
+`--backend llama.cpp --model YOUR_MODEL` with a running local server and
+its configured model name. Citation IDs are resolved to the excerpts
+sent to the model. Search alone requires no model server.
