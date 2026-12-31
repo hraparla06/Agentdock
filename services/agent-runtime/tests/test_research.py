@@ -1,0 +1,69 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from agentdock.research import MAX_SOURCE_BYTES, find_passages
+
+
+class ResearchTests(unittest.TestCase):
+    def test_ranks_term_coverage_and_preserves_source_lines(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.md"
+            source.write_text("Lease lease lease.\n\nLease fencing.\n", encoding="utf-8")
+            result = find_passages("LEASE fencing", [source, source], limit=2)
+            self.assertEqual([match["start_line"] for match in result], [3, 1])
+            self.assertEqual(result[0], {
+                "source": str(source.resolve()),
+                "start_line": 3,
+                "end_line": 3,
+                "text": "Lease fencing.",
+            })
+            self.assertEqual(find_passages("missing", [source]), [])
+
+    def test_rejects_oversized_sources(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.txt"
+            source.write_bytes(b"x" * (MAX_SOURCE_BYTES + 1))
+            with self.assertRaisesRegex(ValueError, "exceeds 1 MiB"):
+                find_passages("x", [source])
+
+
+class ResearchBriefTests(unittest.IsolatedAsyncioTestCase):
+    async def test_brief_resolves_citations_to_supplied_passages(self):
+        from agentdock.models import FixtureProvider, ModelGateway
+        from agentdock.research import build_brief
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.md"
+            source.write_text("Workers resume from checkpoints.\n", encoding="utf-8")
+            provider = FixtureProvider({"summary": "Workers can resume.", "citations": [1]})
+            brief = await build_brief("checkpoints", [source], ModelGateway(provider, concurrency=1))
+            self.assertEqual(brief["summary"], "Workers can resume.")
+            self.assertEqual(brief["evidence"][0]["source"], str(source.resolve()))
+            self.assertEqual(brief["evidence"][0]["start_line"], 1)
+
+    async def test_brief_rejects_unknown_citations(self):
+        from agentdock.models import FixtureProvider, ModelGateway
+        from agentdock.research import build_brief
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.md"
+            source.write_text("Workers resume from checkpoints.\n", encoding="utf-8")
+            provider = FixtureProvider({"summary": "Workers can resume.", "citations": [2]})
+            with self.assertRaisesRegex(ValueError, "invalid citations"):
+                await build_brief("checkpoints", [source], ModelGateway(provider, concurrency=1))
+
+
+class PassageContextTests(unittest.TestCase):
+    def test_cites_query_terms_across_adjacent_lines(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.md"
+            source.write_text("Lease expiry.\nFencing rejects stale writes.\n\nOther topic.\n",
+                              encoding="utf-8")
+            matches = find_passages("lease fencing", [source], context_lines=1)
+            self.assertEqual(matches, [{
+                "source": str(source.resolve()),
+                "start_line": 1,
+                "end_line": 2,
+                "text": "Lease expiry.\nFencing rejects stale writes.",
+            }])
