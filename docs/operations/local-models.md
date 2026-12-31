@@ -72,3 +72,8 @@ sent to the model. Search alone requires no model server.
 Add `--output brief.json` to save the result as JSON. Choose a new path.
 AgentDock publishes the completed output in one step and rejects an existing
 file, including any input document used for the search.
+
+Use `--extractive` to generate a brief of verbatim findings without loading
+an inference model. Each finding references an evidence entry by its one-based
+position. Entries retain their source path and inclusive line range. Combine
+with `--output` to save the brief. Choose either extractive mode or a model backend.
