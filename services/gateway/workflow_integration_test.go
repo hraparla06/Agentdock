@@ -127,3 +127,57 @@ func TestWorkflowGraphIntegration(t *testing.T) {
 	}
 
 }
+
+func TestResearchWorkflowRoutingIntegration(t *testing.T) {
+	raw := os.Getenv("AGENTDOCK_TEST_DATABASE_URL")
+	if raw == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	db, err := newDatabase(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	const tenant = "research-routing-test"
+	const otherTenant = "research-routing-other"
+	if _, err := db.query(ctx, "INSERT INTO agentdock.tenants (id) VALUES ('research-routing-test'),('research-routing-other');"); err != nil {
+		t.Fatal(err)
+	}
+	graph, err := compileWorkflow([]byte(`{"tasks":[{"id":"search","type":"research","input":{"query":"checkpoint"}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := db.createWorkflow(ctx, tenant, "research", 1, graph); !ok || err != nil {
+		t.Fatalf("register research workflow: %t %v", ok, err)
+	}
+	const hash = "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"
+	if status, _, err := db.submitRun(ctx, tenant, "research", "research-run", hash, runRequest{
+		Version: 1, Inputs: map[string]any{},
+	}); status != "ok" || err != nil {
+		t.Fatalf("submit research workflow: %q %v", status, err)
+	}
+	for _, worker := range []struct {
+		scope, id, capability string
+	}{
+		{tenant, "fixture-worker", "fixture"},
+		{otherTenant, "research-worker", "local-research"},
+		{tenant, "research-worker", "local-research"},
+	} {
+		if err := db.registerWorker(ctx, worker.scope, worker.id, 1, []string{worker.capability}); err != nil {
+			t.Fatal(err)
+		}
+		grant, err := db.claimWorkerPayload(ctx, worker.scope, worker.id, time.Minute, worker.capability)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantTask := worker.scope == tenant && worker.capability == "local-research"
+		if (grant.GetLease() != nil) != wantTask {
+			t.Fatalf("claim for %s/%s: %v", worker.scope, worker.id, grant)
+		}
+		if wantTask && (grant.GetTask().GetTaskKey() != "search" || grant.GetTask().GetWorkflowId() != "research") {
+			t.Fatalf("wrong task for research worker: %v", grant)
+		}
+	}
+}

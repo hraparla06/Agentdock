@@ -26,5 +26,41 @@ Fixture tasks can resolve whole values from local inputs or direct
 dependency outputs. Conditions accept boolean literals or typed boolean
 references. A false or missing condition value marks the fixture as skipped
 and supplies JSON null to downstream references. Fixtures perform no
-external actions. The definition language accepts only fixture tasks in
-this slice.
+external actions.
+
+## Local document research
+
+Register a research workflow through the same API. For example, send this
+body to `POST /v1/workflows`:
+
+```json
+{
+  "id": "lease-research",
+  "version": 1,
+  "definition": {
+    "tasks": [
+      {"id": "brief", "type": "research", "input": {"query": "worker checkpoints", "limit": 3}}
+    ]
+  }
+}
+```
+
+Submit a run with `POST /v1/workflows/lease-research/runs` and inspect
+its output with `GET /v1/runs/{id}`. The task accepts a literal query,
+an optional result limit from 1 to 20, and optional `context_lines`
+from 0 to 3. A research task runs as the only task in its workflow.
+The worker reads files selected by its operator and returns their excerpts
+with source paths and line ranges.
+
+Provision the worker with a tenant-bound workload identity that grants
+`local-research`. Give the worker only sources that submitters in its
+tenant may read. Run this workflow on a trusted local gateway. Anyone
+who can submit local workflows can request excerpts from those sources. It reads its credential from `AGENTDOCK_WORKER_TOKEN`
+and connects to the loopback coordinator. Run
+`python3 -m agentdock.research_runner --worker-id WORKER_ID /path/to/notes.md`
+with the agent runtime and generated Python coordinator messages on
+`PYTHONPATH`. See the [worker guide](worker-leases.md) for the coordinator
+and credential setup.
+
+Run `sh scripts/test-research-worker.sh` with Docker Compose to exercise
+registration, submission, and checkpoint completion in an isolated stack.

@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 type compiledWorkflow struct {
@@ -99,9 +101,6 @@ func validateWorkflow(doc *workflowDocument) error {
 		if task.Type == "" {
 			task.Type = "fixture"
 		}
-		if task.Type != "fixture" {
-			return fmt.Errorf("unsupported task type %q", task.Type)
-		}
 		if task.OutputType != "" && !workflowTypeValid(task.OutputType) {
 			return fmt.Errorf("task %q has an invalid output type", task.ID)
 		}
@@ -110,6 +109,18 @@ func validateWorkflow(doc *workflowDocument) error {
 		}
 		if task.Input == nil {
 			task.Input = map[string]any{}
+		}
+		switch task.Type {
+		case "fixture":
+		case "research":
+			if len(doc.Tasks) != 1 {
+				return errors.New("research must be the only task in a workflow")
+			}
+			if err := validateResearchTask(*task); err != nil {
+				return fmt.Errorf("task %q: %w", task.ID, err)
+			}
+		default:
+			return fmt.Errorf("unsupported task type %q", task.Type)
 		}
 		slices.Sort(task.DependsOn)
 		tasks[task.ID] = task
@@ -131,6 +142,42 @@ func validateWorkflow(doc *workflowDocument) error {
 		}
 	}
 	slices.SortFunc(doc.Tasks, func(left, right workflowTask) int { return strings.Compare(left.ID, right.ID) })
+	return nil
+}
+
+func validateResearchTask(task workflowTask) error {
+	if len(task.DependsOn) != 0 || task.Condition != nil || task.Output != nil || task.OutputType != "" {
+		return errors.New("research does not support dependencies, conditions, or declared outputs")
+	}
+	for key := range task.Input {
+		switch key {
+		case "query", "limit", "context_lines":
+		default:
+			return fmt.Errorf("unsupported research input %q", key)
+		}
+	}
+	query, ok := task.Input["query"].(string)
+	if !ok || utf8.RuneCountInString(query) > 1000 || strings.ContainsRune(query, 0) || strings.Contains(query, "${") ||
+		strings.IndexFunc(query, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) }) < 0 {
+		return errors.New("research query must be searchable literal text of at most 1000 characters")
+	}
+	for _, bound := range []struct {
+		key      string
+		min, max int64
+	}{
+		{"limit", 1, 20},
+		{"context_lines", 0, 3},
+	} {
+		value, exists := task.Input[bound.key]
+		if !exists {
+			continue
+		}
+		number, ok := value.(json.Number)
+		integer, err := number.Int64()
+		if !ok || err != nil || integer < bound.min || integer > bound.max {
+			return fmt.Errorf("research %s must be an integer between %d and %d", bound.key, bound.min, bound.max)
+		}
+	}
 	return nil
 }
 

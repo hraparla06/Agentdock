@@ -95,3 +95,53 @@ func TestCompileWorkflowChecksNumericOutputType(t *testing.T) {
 		}
 	}
 }
+
+func TestCompileResearchWorkflow(t *testing.T) {
+	graph, err := compileWorkflow([]byte(`tasks:
+  - id: search
+    type: research
+    input:
+      query: "恢复 ²"
+      limit: 20
+      context_lines: 0
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"tasks":[{"id":"search","type":"research","depends_on":[],"input":{"context_lines":0,"limit":20,"query":"恢复 ²"}}]}`
+	if string(graph.Definition) != want {
+		t.Fatalf("unexpected worker payload: %s", graph.Definition)
+	}
+}
+
+func TestCompileRejectsUnsupportedResearchTasks(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		node string
+	}{
+		{"missing query", `"input":{}`},
+		{"blank query", `"input":{"query":" _! "}`},
+		{"NUL in query", `"input":{"query":"word\u0000"}`},
+		{"long query", `"input":{"query":"` + strings.Repeat("界", 1001) + `"}`},
+		{"input reference", `"input":{"query":"${inputs.query}"}`},
+		{"source override", `"input":{"query":"word","sources":["private.md"]}`},
+		{"capability override", `"input":{"query":"word"},"requirements":["fixture"]`},
+		{"noninteger limit", `"input":{"query":"word","limit":1.0}`},
+		{"out of range limit", `"input":{"query":"word","limit":21}`},
+		{"boolean limit", `"input":{"query":"word","limit":true}`},
+		{"negative context lines", `"input":{"query":"word","context_lines":-1}`},
+		{"noninteger context lines", `"input":{"query":"word","context_lines":1e0}`},
+		{"condition", `"input":{"query":"word"},"condition":true`},
+		{"output", `"input":{"query":"word"},"output":null`},
+		{"output type", `"input":{"query":"word"},"output_type":"object"`},
+		{"dependency", `"input":{"query":"word"},"depends_on":["a"]`},
+		{"companion task", `"input":{"query":"word"}},{"id":"b","type":"fixture"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := `{"input_types":{"query":"string"},"tasks":[{"id":"a","type":"research",` + tc.node + `}]}`
+			if _, err := compileWorkflow([]byte(raw)); err == nil {
+				t.Fatal("invalid research workflow accepted")
+			}
+		})
+	}
+}
