@@ -68,3 +68,7 @@ To generate a brief, append `--backend ollama --model YOUR_MODEL` or
 `--backend llama.cpp --model YOUR_MODEL` with a running local server and
 its configured model name. Citation IDs are resolved to the excerpts
 sent to the model. Search alone requires no model server.
+
+Add `--output brief.json` to save the result as JSON. Choose a new path.
+AgentDock publishes the completed output in one step and rejects an existing
+file, including any input document used for the search.
