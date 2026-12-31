@@ -67,3 +67,39 @@ class PassageContextTests(unittest.TestCase):
                 "end_line": 2,
                 "text": "Lease expiry.\nFencing rejects stale writes.",
             }])
+
+
+class ResearchExportTests(unittest.TestCase):
+    def test_cli_saves_json_without_overwriting_reports_or_sources(self):
+        import json
+        import subprocess
+        import sys
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.txt"
+            source.write_text("Workers resume from checkpoints.\n", encoding="utf-8")
+            output = Path(directory) / "report.json"
+            command = [sys.executable, "-B", "-m", "agentdock.research",
+                       "checkpoints", str(source), "--output"]
+            report = subprocess.run([*command, str(output)], capture_output=True, text=True)
+            self.assertEqual(report.returncode, 0, report.stderr)
+            self.assertEqual(json.loads(output.read_text())[0]["start_line"], 1)
+            for existing in (source, output):
+                original = existing.read_bytes()
+                duplicate = subprocess.run([*command, str(existing)], capture_output=True, text=True)
+                self.assertEqual(duplicate.returncode, 2, duplicate.stderr)
+                self.assertEqual(existing.read_bytes(), original)
+
+
+class EvidenceRankingTests(unittest.TestCase):
+    def test_question_words_and_overlapping_windows_do_not_crowd_out_evidence(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.md"
+            source.write_text(
+                "How do the workers respond?\n\n"
+                "Fencing prevents stale writes.\nFencing checks the lease epoch.\n\n"
+                "Stale writes are rejected.\n", encoding="utf-8",
+            )
+            matches = find_passages("how do the workers prevent stale writes", [source],
+                                    context_lines=1, limit=2)
+            self.assertEqual([match["start_line"] for match in matches], [3, 6])
