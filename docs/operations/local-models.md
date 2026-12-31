@@ -77,3 +77,14 @@ Use `--extractive` to generate a brief of verbatim findings without loading
 an inference model. Each finding references an evidence entry by its one-based
 position. Entries retain their source path and inclusive line range. Combine
 with `--output` to save the brief. Choose either extractive mode or a model backend.
+
+To check a saved report, supply its original source files explicitly:
+
+```sh
+PYTHONPATH=services/agent-runtime/src python3 -m agentdock.research \\
+  --verify-report brief.json docs/operations/worker-leases.md
+```
+
+Verification compares each excerpt with its saved line range and reports an
+error if that text changed or the source was omitted. For extractive briefs it
+also checks that the findings match the cited excerpts.
