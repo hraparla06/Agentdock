@@ -156,3 +156,23 @@ class ReportVerificationTests(unittest.TestCase):
             unapproved = subprocess.run([*verify[:-1], str(report)], capture_output=True, text=True)
             self.assertEqual(unapproved.returncode, 2)
             self.assertIn("source was not supplied", unapproved.stderr)
+
+
+class ResearchBatchTests(unittest.TestCase):
+    def test_batch_reads_each_source_once_and_preserves_query_order(self):
+        from unittest.mock import patch
+
+        from agentdock import research
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.txt"
+            source.write_text("Lease recovery.\n\nDurable checkpoint.\n", encoding="utf-8")
+            with patch.object(research, "read_text", wraps=research.read_text) as read:
+                results = research.build_extractive_batch(
+                    ["checkpoint", "lease", "absent"], [source],
+                )
+            self.assertEqual(read.call_count, 1)
+            self.assertEqual([item["query"] for item in results],
+                             ["checkpoint", "lease", "absent"])
+            self.assertEqual([item["evidence"][0]["start_line"] for item in results[:2]], [3, 1])
+            self.assertEqual(results[2]["findings"], [])

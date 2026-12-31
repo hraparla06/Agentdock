@@ -30,20 +30,35 @@ def read_text(path: Path) -> str:
 
 def find_passages(query: str, sources: list[Path], *, limit: int = 5, context_lines: int = 0) -> list[dict]:
     """Return ranked excerpts with one-based, inclusive source line numbers."""
-    terms = set(WORDS.findall(query.casefold()))
-    if not terms or not 1 <= limit <= 20 or not 1 <= len(sources) <= MAX_SOURCES:
-        raise ValueError("provide a searchable query, 1–32 sources, and a limit of 1–20")
+    return rank_passages(query, load_sources(sources), limit=limit, context_lines=context_lines)
 
+
+def load_sources(sources: list[Path]) -> dict[Path, list[str]]:
+    if not 1 <= len(sources) <= MAX_SOURCES:
+        raise ValueError("provide 1–32 sources")
+
+    documents = {}
+    for source in dict.fromkeys(path.resolve() for path in sources):
+        lines = read_text(source).splitlines()
+        for index, line in enumerate(lines, 1):
+            if len(line) > MAX_PASSAGE_CHARS:
+                raise ValueError(f"source has a line longer than 800 characters: {source}:{index}")
+        documents[source] = lines
+    return documents
+
+
+def rank_passages(query: str, documents: dict[Path, list[str]], *, limit: int,
+                  context_lines: int) -> list[dict]:
+    terms = set(WORDS.findall(query.casefold()))
+    if not terms or not 1 <= limit <= 20:
+        raise ValueError("provide a searchable query and a limit of 1–20")
     if not 0 <= context_lines <= 3:
         raise ValueError("context lines must be between 0 and 3")
 
     terms = terms - QUESTION_WORDS or terms
     matches = []
-    for source in dict.fromkeys(path.resolve() for path in sources):
-        lines = read_text(source).splitlines()
+    for source, lines in documents.items():
         for index, line in enumerate(lines):
-            if len(line) > MAX_PASSAGE_CHARS:
-                raise ValueError(f"source has a line longer than 800 characters: {source}:{index + 1}")
             if not terms.intersection(WORDS.findall(line.casefold())):
                 continue
 
@@ -117,6 +132,21 @@ def extractive_brief(passages: list[dict]) -> dict:
     }
 
 
+def build_extractive_batch(queries: list[str], sources: list[Path], *,
+                           limit: int = 5, context_lines: int = 0) -> list[dict]:
+    """Run multiple queries against a single in-memory snapshot of the sources."""
+    if (not isinstance(queries, list) or not 1 <= len(queries) <= 32
+            or any(not isinstance(query, str) or len(query) > 1000 for query in queries)):
+        raise ValueError("provide a JSON array of 1–32 queries of up to 1000 characters")
+    documents = load_sources(sources)
+    return [
+        {"query": query, **extractive_brief(rank_passages(
+            query, documents, limit=limit, context_lines=context_lines,
+        ))}
+        for query in queries
+    ]
+
+
 def verify_report(report: Path, sources: list[Path]) -> dict:
     """Compare saved evidence with explicitly approved local sources."""
     if not 1 <= len(sources) <= MAX_SOURCES:
@@ -165,6 +195,8 @@ def main() -> None:
     parser.add_argument("--context-lines", type=int, default=0,
                         help="include up to three neighboring lines on each side")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--batch", action="store_true",
+                      help="read queries from a JSON array and generate extractive briefs")
     mode.add_argument("--verify-report", action="store_true",
                       help="verify a saved JSON report against the supplied sources")
     mode.add_argument("--extractive", action="store_true",
@@ -178,6 +210,9 @@ def main() -> None:
     try:
         if args.verify_report:
             result = verify_report(Path(args.query), args.sources)
+        elif args.batch:
+            result = build_extractive_batch(json.loads(read_text(Path(args.query))), args.sources,
+                                            limit=args.limit, context_lines=args.context_lines)
         elif args.backend:
             gateway = ModelGateway(LocalProvider(args.backend, args.model), concurrency=1)
             result = asyncio.run(build_brief(args.query, args.sources, gateway, limit=args.limit,
