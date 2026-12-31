@@ -127,3 +127,32 @@ class ExtractiveBriefTests(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertEqual(conflicting.returncode, 2)
+
+
+class ReportVerificationTests(unittest.TestCase):
+    def test_verifies_saved_citations_and_detects_source_changes(self):
+        import json
+        import subprocess
+        import sys
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.txt"
+            source.write_text("Workers resume from checkpoints.\n", encoding="utf-8")
+            report = Path(directory) / "brief.json"
+            command = [sys.executable, "-B", "-m", "agentdock.research"]
+            created = subprocess.run(
+                [*command, "checkpoints", str(source), "--extractive", "--output", str(report)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(created.returncode, 0, created.stderr)
+            verify = [*command, "--verify-report", str(report), str(source)]
+            valid = subprocess.run(verify, capture_output=True, text=True)
+            self.assertEqual(valid.returncode, 0, valid.stderr)
+            self.assertEqual(json.loads(valid.stdout), {"verified": 1})
+            source.write_text("The original evidence was edited.\n", encoding="utf-8")
+            stale = subprocess.run(verify, capture_output=True, text=True)
+            self.assertEqual(stale.returncode, 2)
+            self.assertIn("source text changed", stale.stderr)
+            unapproved = subprocess.run([*verify[:-1], str(report)], capture_output=True, text=True)
+            self.assertEqual(unapproved.returncode, 2)
+            self.assertIn("source was not supplied", unapproved.stderr)

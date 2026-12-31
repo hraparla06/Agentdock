@@ -18,6 +18,16 @@ QUESTION_WORDS = frozenset("a an are can did do does how is of the to what when 
 WORDS = re.compile(r"[^\W_]+", re.UNICODE)
 
 
+def read_text(path: Path) -> str:
+    if not path.is_file():
+        raise ValueError(f"source must be a regular file: {path}")
+    with path.open("rb") as document:
+        data = document.read(MAX_SOURCE_BYTES + 1)
+    if len(data) > MAX_SOURCE_BYTES:
+        raise ValueError(f"source exceeds 1 MiB: {path}")
+    return data.decode("utf-8")
+
+
 def find_passages(query: str, sources: list[Path], *, limit: int = 5, context_lines: int = 0) -> list[dict]:
     """Return ranked excerpts with one-based, inclusive source line numbers."""
     terms = set(WORDS.findall(query.casefold()))
@@ -30,13 +40,7 @@ def find_passages(query: str, sources: list[Path], *, limit: int = 5, context_li
     terms = terms - QUESTION_WORDS or terms
     matches = []
     for source in dict.fromkeys(path.resolve() for path in sources):
-        if not source.is_file():
-            raise ValueError(f"source must be a regular file: {source}")
-        with source.open("rb") as document:
-            data = document.read(MAX_SOURCE_BYTES + 1)
-        if len(data) > MAX_SOURCE_BYTES:
-            raise ValueError(f"source exceeds 1 MiB: {source}")
-        lines = data.decode("utf-8").splitlines()
+        lines = read_text(source).splitlines()
         for index, line in enumerate(lines):
             if len(line) > MAX_PASSAGE_CHARS:
                 raise ValueError(f"source has a line longer than 800 characters: {source}:{index + 1}")
@@ -113,6 +117,38 @@ def extractive_brief(passages: list[dict]) -> dict:
     }
 
 
+def verify_report(report: Path, sources: list[Path]) -> dict:
+    """Compare saved evidence with explicitly approved local sources."""
+    if not 1 <= len(sources) <= MAX_SOURCES:
+        raise ValueError("provide 1–32 sources")
+    approved = {str(path.resolve()): path.resolve() for path in sources}
+    payload = json.loads(read_text(report))
+    evidence = payload.get("evidence") if isinstance(payload, dict) else payload
+    if not isinstance(evidence, list) or not 1 <= len(evidence) <= 20:
+        raise ValueError("report must contain 1–20 evidence entries")
+
+    loaded = {}
+    for entry in evidence:
+        if not isinstance(entry, dict):
+            raise ValueError("invalid evidence entry")
+        source, start, end, excerpt = (entry.get(key) for key in
+                                      ("source", "start_line", "end_line", "text"))
+        if (not isinstance(source, str) or type(start) is not int or type(end) is not int
+                or not 1 <= start <= end or not isinstance(excerpt, str)):
+            raise ValueError("invalid evidence entry")
+        if source not in approved:
+            raise ValueError(f"source was not supplied: {source}")
+        if source not in loaded:
+            loaded[source] = read_text(approved[source]).splitlines()
+        lines = loaded[source]
+        if end > len(lines) or "\n".join(lines[start - 1:end]) != excerpt:
+            raise ValueError(f"source text changed: {source}:{start}-{end}")
+    if isinstance(payload, dict) and "findings" in payload:
+        if payload["findings"] != extractive_brief(evidence)["findings"]:
+            raise ValueError("report findings do not match its evidence")
+    return {"verified": len(evidence)}
+
+
 def save_report(output: Path, payload: str) -> None:
     """Publish a complete report without replacing an existing path."""
     with TemporaryDirectory(dir=output.parent) as directory:
@@ -129,6 +165,8 @@ def main() -> None:
     parser.add_argument("--context-lines", type=int, default=0,
                         help="include up to three neighboring lines on each side")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify-report", action="store_true",
+                      help="verify a saved JSON report against the supplied sources")
     mode.add_argument("--extractive", action="store_true",
                       help="build a cited brief from verbatim source text")
     mode.add_argument("--backend", choices=("ollama", "llama.cpp"))
@@ -138,7 +176,9 @@ def main() -> None:
     if bool(args.backend) != bool(args.model):
         parser.error("--backend and --model must be provided together")
     try:
-        if args.backend:
+        if args.verify_report:
+            result = verify_report(Path(args.query), args.sources)
+        elif args.backend:
             gateway = ModelGateway(LocalProvider(args.backend, args.model), concurrency=1)
             result = asyncio.run(build_brief(args.query, args.sources, gateway, limit=args.limit,
                                              context_lines=args.context_lines))
