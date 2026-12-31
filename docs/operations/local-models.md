@@ -93,3 +93,21 @@ Use `--batch` with a JSON array of up to 32 queries to generate extractive
 briefs against the same source snapshot. Results follow the input query
 order, and each brief has its own source citations. Add `--output` to save
 the array to a new JSON file.
+
+## Index documents for repeated searches
+
+Use Python with SQLite FTS5 support. AgentDock stores excerpts and their
+source line numbers in a local SQLite file, so queries can reuse the indexed
+snapshot across processes.
+
+```sh
+export PYTHONPATH=services/agent-runtime/src
+python3 -m agentdock.corpus build corpus.sqlite3 docs/operations/worker-leases.md
+python3 -m agentdock.corpus search corpus.sqlite3 'lease recovery'
+make test-python
+```
+
+Rebuilding replaces the searchable snapshot with the supplied documents.
+The database contains source text, and SQLite may retain previously indexed
+text in freed pages after a rebuild. Keep each index in a private location
+with the same access restrictions as its source documents.
