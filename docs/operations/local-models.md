@@ -115,3 +115,21 @@ with the same access restrictions as its source documents.
 Pass a batch export to `--verify-report` with the original source paths to
 verify every brief in order. The `verified` count is the total number of
 matching evidence entries. A batch with no matches can verify with a count of zero.
+
+### Refresh and evaluate a corpus
+
+Run `python3 -m agentdock.corpus refresh INDEX SOURCE...` to replace passages
+for selected files without rebuilding the rest of the index. A failed refresh
+keeps the previous snapshot. The index limit applies to sources with passages.
+
+Run `python3 -m agentdock.retrieval_eval INDEX CASES.json --limit 5` to measure
+recall and mean reciprocal rank against expected source lines. Cases are a
+JSON array of objects with `query`, `source`, and one-based `line` fields.
+Relative source paths resolve from the cases file. Each evaluation uses one
+committed snapshot even when the index is refreshed concurrently.
+
+### Export batch reports as JSON Lines
+
+Add `--format jsonl` to `--batch` for one query result per line. Pass the
+same format flag to `--verify-report` to check the saved citations.
+JSON arrays remain the default batch format.
