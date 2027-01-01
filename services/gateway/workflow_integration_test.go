@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"testing"
@@ -178,6 +179,101 @@ func TestResearchWorkflowRoutingIntegration(t *testing.T) {
 		}
 		if wantTask && (grant.GetTask().GetTaskKey() != "search" || grant.GetTask().GetWorkflowId() != "research") {
 			t.Fatalf("wrong task for research worker: %v", grant)
+		}
+		if wantTask {
+			lease, err := checkpointLease(grant.GetLease().GetHandle())
+			if err != nil {
+				t.Fatal(err)
+			}
+			verifyResearchRecovery(t, ctx, db, tenant, grant.GetTask().GetRunId(), lease)
+		}
+	}
+}
+
+func verifyResearchRecovery(t *testing.T, ctx context.Context, db database, tenant, run string, first taskLease) {
+	t.Helper()
+	mutate := func(lease taskLease, action string) taskLease {
+		t.Helper()
+		next, err := db.mutateLease(ctx, tenant, lease, action, 0)
+		if err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		return *next
+	}
+	startClaim := func() taskLease {
+		t.Helper()
+		lease, err := db.claimEligible(ctx, tenant, first.WorkerID, time.Minute, "local-research")
+		if lease == nil || err != nil {
+			t.Fatalf("claim research: %+v %v", lease, err)
+		}
+		return mutate(*lease, "start")
+	}
+	expire := func(lease taskLease) {
+		t.Helper()
+		if _, err := db.query(ctx, "UPDATE agentdock.tasks SET lease_expires_at = clock_timestamp() - interval '1 second' WHERE tenant_id = "+
+			sqlText(tenant)+" AND id = "+sqlText(lease.TaskID)+"::uuid;"); err != nil {
+			t.Fatal(err)
+		}
+		if reaped, err := db.reapTask(ctx, tenant); !reaped || err != nil {
+			t.Fatalf("reap research: %t %v", reaped, err)
+		}
+	}
+	first = mutate(first, "start")
+	const step = "research.extractive.v1"
+	result := json.RawMessage(`{"input":{"query":"checkpoint"},"output":{"evidence":[],"findings":[]},"skipped":false}`)
+	saved, err := db.saveCheckpoint(ctx, tenant, first, step, result)
+	if saved == nil || err != nil {
+		t.Fatalf("save checkpoint: %+v %v", saved, err)
+	}
+	expire(first)
+	retry := startClaim()
+	if retry.TaskID != first.TaskID || retry.Attempt != first.Attempt+1 || retry.Fence <= first.Fence {
+		t.Fatalf("invalid recovery lease: first=%+v retry=%+v", first, retry)
+	}
+	if _, err := db.latestCheckpoint(ctx, tenant, first); !errors.Is(err, errStaleLease) {
+		t.Fatalf("expired attempt read checkpoint: %v", err)
+	}
+	checkpoint, err := db.latestCheckpoint(ctx, tenant, retry)
+	if checkpoint == nil || err != nil || checkpoint.Step != step || checkpoint.Attempt != first.Attempt ||
+		string(checkpoint.Result) != string(saved.Result) {
+		t.Fatalf("recovered checkpoint: %+v %v", checkpoint, err)
+	}
+	if completed := mutate(retry, "complete"); completed.State != "SUCCEEDED" {
+		t.Fatalf("recovered completion: %+v", completed)
+	}
+	state, err := db.query(ctx, "SELECT state FROM agentdock.workflow_runs WHERE tenant_id = "+sqlText(tenant)+
+		" AND id = "+sqlText(run)+"::uuid;")
+	if string(state) != "SUCCEEDED" || err != nil {
+		t.Fatalf("recovered run state: %s %v", state, err)
+	}
+
+	for _, reap := range []bool{false, true} {
+		key := "cancel-research-active"
+		if reap {
+			key = "cancel-research-expired"
+		}
+		status, raw, err := db.submitRun(ctx, tenant, "research", key, "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd",
+			runRequest{Version: 1, Inputs: map[string]any{}})
+		if status != "ok" || err != nil {
+			t.Fatalf("submit cancellation run: %q %v", status, err)
+		}
+		var canceled struct{ ID string }
+		if err := json.Unmarshal(raw, &canceled); err != nil {
+			t.Fatal(err)
+		}
+		active := startClaim()
+		if status, err := db.cancelRun(ctx, tenant, canceled.ID); status != "accepted" || err != nil {
+			t.Fatalf("cancel research: %q %v", status, err)
+		}
+		if reap {
+			expire(active)
+		} else if stopped := mutate(active, "complete"); stopped.State != "CANCELED" {
+			t.Fatalf("canceled completion: %+v", stopped)
+		}
+		state, err := db.query(ctx, "SELECT state FROM agentdock.workflow_runs WHERE tenant_id = "+sqlText(tenant)+
+			" AND id = "+sqlText(canceled.ID)+"::uuid;")
+		if string(state) != "CANCELED" || err != nil {
+			t.Fatalf("canceled run state (reaped=%t): %s %v", reap, state, err)
 		}
 	}
 }

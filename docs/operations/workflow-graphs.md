@@ -64,3 +64,25 @@ and credential setup.
 
 Run `sh scripts/test-research-worker.sh` with Docker Compose to exercise
 registration, submission, and checkpoint completion in an isolated stack.
+
+For repeated searches, build a private index with
+`python3 -m agentdock.corpus build INDEX SOURCE...` and replace the
+worker's source arguments with `--index INDEX`. Indexed workflows can
+search the stored snapshot even while the original files are unavailable.
+They return cited line excerpts, including neighboring lines when requested.
+
+Add `--poll-interval 2` to keep the worker running. It claims one task
+at a time and waits two seconds when the queue is empty. Stop it with
+Ctrl+C. The coordinator retains ownership of leases and saved results.
+
+Run a lease reaper alongside a deployment that uses only Python workers.
+Provision a separate tenant-bound workload identity with `can_reap` and
+pass its credential as `AGENTDOCK_REAPER_TOKEN`. For example, run
+`python3 -m agentdock.lease_reaper --poll-interval 2` against the same
+loopback coordinator. The coordinator requeues eligible expired research
+attempts within its retry limit. A replacement worker that finds a saved
+checkpoint can complete the task without reopening the source files or index.
+
+The research smoke test interrupts a worker after its checkpoint is
+committed, expires the lease, and verifies that a second attempt publishes
+the saved citations without the original index.
