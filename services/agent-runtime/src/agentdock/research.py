@@ -12,19 +12,24 @@ from .local_models import LocalProvider, ProviderFailure
 from .models import ModelGateway, ModelRequest
 
 MAX_SOURCE_BYTES = 1024 * 1024
+MAX_REPORT_BYTES = 16 * MAX_SOURCE_BYTES
 MAX_SOURCES = 32
 MAX_PASSAGE_CHARS = 800
+MAX_BATCH_QUERIES = 32
+MAX_QUERY_CHARS = 1000
+MAX_EVIDENCE = 20
 QUESTION_WORDS = frozenset("a an are can did do does how is of the to what when where why".split())
 WORDS = re.compile(r"[^\W_]+", re.UNICODE)
 
 
-def read_text(path: Path) -> str:
+def read_text(path: Path, *, max_bytes: int = MAX_SOURCE_BYTES) -> str:
     if not path.is_file():
         raise ValueError(f"source must be a regular file: {path}")
     with path.open("rb") as document:
-        data = document.read(MAX_SOURCE_BYTES + 1)
-    if len(data) > MAX_SOURCE_BYTES:
-        raise ValueError(f"source exceeds 1 MiB: {path}")
+        data = document.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        kind = "report" if max_bytes == MAX_REPORT_BYTES else "source"
+        raise ValueError(f"{kind} exceeds {max_bytes // MAX_SOURCE_BYTES} MiB: {path}")
     return data.decode("utf-8")
 
 
@@ -50,7 +55,7 @@ def load_sources(sources: list[Path]) -> dict[Path, list[str]]:
 def rank_passages(query: str, documents: dict[Path, list[str]], *, limit: int,
                   context_lines: int) -> list[dict]:
     terms = set(WORDS.findall(query.casefold()))
-    if not terms or not 1 <= limit <= 20:
+    if not terms or not 1 <= limit <= MAX_EVIDENCE:
         raise ValueError("provide a searchable query and a limit of 1–20")
     if not 0 <= context_lines <= 3:
         raise ValueError("context lines must be between 0 and 3")
@@ -132,12 +137,17 @@ def extractive_brief(passages: list[dict]) -> dict:
     }
 
 
+def valid_batch_query(query: object) -> bool:
+    return (isinstance(query, str) and len(query) <= MAX_QUERY_CHARS
+            and bool(WORDS.search(query.casefold())))
+
+
 def build_extractive_batch(queries: list[str], sources: list[Path], *,
                            limit: int = 5, context_lines: int = 0) -> list[dict]:
     """Run multiple queries against a single in-memory snapshot of the sources."""
-    if (not isinstance(queries, list) or not 1 <= len(queries) <= 32
-            or any(not isinstance(query, str) or len(query) > 1000 for query in queries)):
-        raise ValueError("provide a JSON array of 1–32 queries of up to 1000 characters")
+    if (not isinstance(queries, list) or not 1 <= len(queries) <= MAX_BATCH_QUERIES
+            or any(not valid_batch_query(query) for query in queries)):
+        raise ValueError("provide a JSON array of 1–32 searchable queries of up to 1000 characters")
     documents = load_sources(sources)
     return [
         {"query": query, **extractive_brief(rank_passages(
@@ -147,17 +157,11 @@ def build_extractive_batch(queries: list[str], sources: list[Path], *,
     ]
 
 
-def verify_report(report: Path, sources: list[Path]) -> dict:
-    """Compare saved evidence with explicitly approved local sources."""
-    if not 1 <= len(sources) <= MAX_SOURCES:
-        raise ValueError("provide 1–32 sources")
-    approved = {str(path.resolve()): path.resolve() for path in sources}
-    payload = json.loads(read_text(report))
-    evidence = payload.get("evidence") if isinstance(payload, dict) else payload
-    if not isinstance(evidence, list) or not 1 <= len(evidence) <= 20:
-        raise ValueError("report must contain 1–20 evidence entries")
-
-    loaded = {}
+def verify_evidence(evidence: object, approved: dict[str, Path],
+                    loaded: dict[str, list[str]], *, allow_empty: bool = False) -> int:
+    minimum = 0 if allow_empty else 1
+    if not isinstance(evidence, list) or not minimum <= len(evidence) <= MAX_EVIDENCE:
+        raise ValueError(f"report must contain {minimum}–{MAX_EVIDENCE} evidence entries")
     for entry in evidence:
         if not isinstance(entry, dict):
             raise ValueError("invalid evidence entry")
@@ -173,10 +177,49 @@ def verify_report(report: Path, sources: list[Path]) -> dict:
         lines = loaded[source]
         if end > len(lines) or "\n".join(lines[start - 1:end]) != excerpt:
             raise ValueError(f"source text changed: {source}:{start}-{end}")
+    return len(evidence)
+
+
+def verify_findings(findings: object, evidence: list[dict]) -> None:
+    if (not isinstance(findings, list)
+            or findings != extractive_brief(evidence)["findings"]
+            or any(type(finding["citation"]) is not int for finding in findings)):
+        raise ValueError("report findings do not match its evidence")
+
+
+def verify_report(report: Path, sources: list[Path]) -> dict:
+    """Compare saved evidence with explicitly approved local sources."""
+    if not 1 <= len(sources) <= MAX_SOURCES:
+        raise ValueError("provide 1–32 sources")
+    approved = {str(path): path for path in (source.resolve() for source in sources)}
+    try:
+        payload = json.loads(read_text(report, max_bytes=MAX_REPORT_BYTES))
+    except RecursionError as error:
+        raise ValueError("report JSON is nested too deeply") from error
+
+    loaded = {}
+    if isinstance(payload, list) and any(
+        isinstance(entry, dict) and "source" not in entry
+        and {"query", "evidence", "findings"}.intersection(entry)
+        for entry in payload
+    ):
+        if not 1 <= len(payload) <= MAX_BATCH_QUERIES:
+            raise ValueError("batch report must contain 1–32 queries")
+        verified = 0
+        for entry in payload:
+            if (not isinstance(entry, dict) or set(entry) != {"query", "evidence", "findings"}
+                    or not valid_batch_query(entry["query"])):
+                raise ValueError("invalid batch report entry")
+            evidence = entry["evidence"]
+            verified += verify_evidence(evidence, approved, loaded, allow_empty=True)
+            verify_findings(entry["findings"], evidence)
+        return {"verified": verified}
+
+    evidence = payload.get("evidence") if isinstance(payload, dict) else payload
+    verified = verify_evidence(evidence, approved, loaded)
     if isinstance(payload, dict) and "findings" in payload:
-        if payload["findings"] != extractive_brief(evidence)["findings"]:
-            raise ValueError("report findings do not match its evidence")
-    return {"verified": len(evidence)}
+        verify_findings(payload["findings"], evidence)
+    return {"verified": verified}
 
 
 def save_report(output: Path, payload: str) -> None:

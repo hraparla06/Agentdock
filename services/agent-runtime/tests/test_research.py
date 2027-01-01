@@ -157,6 +157,83 @@ class ReportVerificationTests(unittest.TestCase):
             self.assertEqual(unapproved.returncode, 2)
             self.assertIn("source was not supplied", unapproved.stderr)
 
+    def test_verifies_batch_export_with_empty_findings_and_detects_later_stale_evidence(self):
+        import json
+        import subprocess
+        import sys
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.txt"
+            source.write_text("Lease recovery.\nDurable checkpoint.\n", encoding="utf-8")
+            queries = Path(directory) / "queries.json"
+            queries.write_text(json.dumps(["lease", "absent", "checkpoint"]), encoding="utf-8")
+            report = Path(directory) / "batch.json"
+            command = [sys.executable, "-B", "-m", "agentdock.research"]
+            created = subprocess.run(
+                [*command, "--batch", str(queries), str(source), "--output", str(report)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(created.returncode, 0, created.stderr)
+            verify = [*command, "--verify-report", str(report), str(source)]
+            valid = subprocess.run(verify, capture_output=True, text=True)
+            self.assertEqual(valid.returncode, 0, valid.stderr)
+            self.assertEqual(json.loads(valid.stdout), {"verified": 2})
+
+            source.write_text("Lease recovery.\nChanged checkpoint.\n", encoding="utf-8")
+            stale = subprocess.run(verify, capture_output=True, text=True)
+            self.assertEqual(stale.returncode, 2, stale.stderr)
+            self.assertIn("source text changed", stale.stderr)
+
+    def test_verification_reuses_source_reads_across_batch_and_validates_findings(self):
+        import json
+        from unittest.mock import patch
+
+        from agentdock import research
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.txt"
+            source.write_text("Lease recovery.\n", encoding="utf-8")
+            report = Path(directory) / "batch.json"
+            entries = research.build_extractive_batch(["lease", "recovery", "absent"], [source])
+            report.write_text(json.dumps(entries), encoding="utf-8")
+            with patch.object(research, "read_text", wraps=research.read_text) as read:
+                self.assertEqual(research.verify_report(report, [source]), {"verified": 2})
+            self.assertEqual([call.args[0] for call in read.call_args_list], [report, source.resolve()])
+
+            report.write_text(json.dumps(entries[-1:]), encoding="utf-8")
+            self.assertEqual(research.verify_report(report, [source]), {"verified": 0})
+
+            report.write_text(json.dumps(entries[0]["evidence"]), encoding="utf-8")
+            self.assertEqual(research.verify_report(report, [source]), {"verified": 1})
+
+            entries[-1]["findings"] = entries[0]["findings"]
+            report.write_text(json.dumps(entries), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "findings do not match"):
+                research.verify_report(report, [source])
+
+    def test_verification_rejects_oversized_or_malformed_batch_entries(self):
+        import json
+
+        from agentdock import research
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.txt"
+            source.write_text("Lease recovery.\n", encoding="utf-8")
+            report = Path(directory) / "batch.json"
+            entry, = research.build_extractive_batch(["lease"], [source])
+            cases = (
+                ([entry] * (research.MAX_BATCH_QUERIES + 1), "batch report must contain"),
+                ([{**entry, "evidence": entry["evidence"] * (research.MAX_EVIDENCE + 1)}],
+                 "report must contain"),
+                ([{**entry, "query": " "}], "invalid batch report entry"),
+                ([entry, entry["evidence"][0]], "invalid batch report entry"),
+            )
+            for payload, message in cases:
+                with self.subTest(message=message):
+                    report.write_text(json.dumps(payload), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, message):
+                        research.verify_report(report, [source])
+
 
 class ResearchBatchTests(unittest.TestCase):
     def test_batch_reads_each_source_once_and_preserves_query_order(self):
