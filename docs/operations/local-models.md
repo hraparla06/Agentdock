@@ -111,3 +111,7 @@ Rebuilding replaces the searchable snapshot with the supplied documents.
 The database contains source text, and SQLite may retain previously indexed
 text in freed pages after a rebuild. Keep each index in a private location
 with the same access restrictions as its source documents.
+
+Pass a batch export to `--verify-report` with the original source paths to
+verify every brief in order. The `verified` count is the total number of
+matching evidence entries. A batch with no matches can verify with a count of zero.

@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .research import QUESTION_WORDS, WORDS, load_sources
+from .research import MAX_PASSAGE_CHARS, QUESTION_WORDS, WORDS, load_sources
 
 APPLICATION_ID = 0x41444350
 SCHEMA_VERSION = 1
@@ -67,28 +67,59 @@ def build_index(index: Path, sources: list[Path]) -> dict[str, int]:
     return {"sources": len(documents), "passages": count}
 
 
-def search_index(index: Path, query: str, *, limit: int = 5) -> list[dict]:
+def _with_context(connection, rowid, source, line, excerpt, context_lines):
+    # Index builds insert each source's nonblank lines in file order.
+    nearby = dict(connection.execute("""
+        SELECT line, text
+        FROM passages
+        WHERE rowid BETWEEN ? AND ? AND source = ?
+    """, (rowid - context_lines, rowid + context_lines, source)))
+    start = end = line
+    for _ in range(context_lines):
+        before = nearby.get(start - 1)
+        if before is not None and len(before) + 1 + len(excerpt) <= MAX_PASSAGE_CHARS:
+            start -= 1
+            excerpt = before + "\n" + excerpt
+        after = nearby.get(end + 1)
+        if after is not None and len(excerpt) + 1 + len(after) <= MAX_PASSAGE_CHARS:
+            end += 1
+            excerpt += "\n" + after
+    return start, end, excerpt
+
+
+def search_index(index: Path, query: str, *, limit: int = 5, context_lines: int = 0) -> list[dict]:
     """Return ranked excerpts with one-based, inclusive source line numbers."""
     if len(query) > 1000 or not 1 <= limit <= 20:
         raise ValueError("provide a searchable query of up to 1000 characters and a limit of 1–20")
+    if type(context_lines) is not int or not 0 <= context_lines <= 3:
+        raise ValueError("context lines must be between 0 and 3")
     terms = set(WORDS.findall(query.lower()))
     if not terms:
         raise ValueError("provide a searchable query")
     terms = terms - QUESTION_WORDS or terms
     expression = " OR ".join(f'"{term}"' for term in sorted(terms))
+    results = []
     with closing(_connect(index, "ro")) as connection:
+        connection.execute("BEGIN")
         _check_index(connection)
         rows = connection.execute("""
-            SELECT source, line, text
+            SELECT rowid, source, line, text
             FROM passages
             WHERE passages MATCH ?
             ORDER BY bm25(passages), source, line
             LIMIT ?
-        """, (expression, limit)).fetchall()
-    return [
-        {"source": source, "start_line": line, "end_line": line, "text": excerpt}
-        for source, line, excerpt in rows
-    ]
+        """, (expression, -1 if context_lines else limit))
+        for rowid, source, line, excerpt in rows:
+            start = end = line
+            if context_lines:
+                start, end, excerpt = _with_context(connection, rowid, source, line, excerpt, context_lines)
+                if any(result["source"] == source and start <= result["end_line"]
+                       and end >= result["start_line"] for result in results):
+                    continue
+            results.append({"source": source, "start_line": start, "end_line": end, "text": excerpt})
+            if len(results) == limit:
+                break
+    return results
 
 
 def main() -> None:
@@ -101,13 +132,15 @@ def main() -> None:
     search.add_argument("index", type=Path)
     search.add_argument("query")
     search.add_argument("--limit", type=int, default=5)
+    search.add_argument("--context-lines", type=int, default=0,
+                        help="include up to three neighboring lines on each side")
 
     args = parser.parse_args()
     try:
         if args.command == "build":
             result = build_index(args.index, args.sources)
         else:
-            result = search_index(args.index, args.query, limit=args.limit)
+            result = search_index(args.index, args.query, limit=args.limit, context_lines=args.context_lines)
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.error(str(error))
     print(json.dumps(result, ensure_ascii=False, indent=2))

@@ -5,6 +5,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .corpus import search_index
 from .research import WORDS, extractive_brief, find_passages
 
 CAPABILITY = "local-research"
@@ -50,8 +51,13 @@ def _valid_checkpoint(saved, inputs, limit):
     return all(type(finding["citation"]) is int for finding in output["findings"])
 
 
-async def run_once(coordinator, sources: list[Path]) -> bool:
+async def run_once(coordinator, sources: list[Path], *, index: Path | None = None) -> bool:
     """Claim at most one task and publish a cited brief through its checkpoint."""
+    if index is None and not sources:
+        raise ValueError("configure research source files or a corpus index")
+    if index is not None and sources:
+        raise ValueError("configure either research source files or a corpus index")
+
     claim = await coordinator.claim()
     if claim is None:
         return False
@@ -82,10 +88,11 @@ async def run_once(coordinator, sources: list[Path]) -> bool:
         budget = (active.expires_at - datetime.now(timezone.utc)).total_seconds() - 6
         if budget <= 0:
             raise TimeoutError("lease has insufficient time for local research")
-        passages = await asyncio.wait_for(
-            asyncio.to_thread(find_passages, query, sources, limit=limit, context_lines=context_lines),
-            timeout=budget,
-        )
+        if index is None:
+            search = asyncio.to_thread(find_passages, query, sources, limit=limit, context_lines=context_lines)
+        else:
+            search = asyncio.to_thread(search_index, index, query, limit=limit, context_lines=context_lines)
+        passages = await asyncio.wait_for(search, timeout=budget)
         if not _valid_evidence(passages, limit):
             raise ValueError("research passages must contain valid UTF-8 text without NUL characters")
         checkpoint = {"input": inputs, "output": extractive_brief(passages), "skipped": False}

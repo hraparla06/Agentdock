@@ -97,3 +97,49 @@ class ResearchRunnerCLITests(unittest.TestCase):
             self.assertEqual(error.exception.code, 2)
             self.assertIn(expected, stderr.getvalue())
             run.assert_not_called()
+
+
+class ResearchPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_only_delays_when_no_task_is_available(self):
+        coordinator = object()
+        sources = [Path("notes")]
+        index = Path("index.sqlite3")
+        with (
+            patch.object(research_runner, "run_once",
+                         AsyncMock(side_effect=[True, False, RuntimeError("stop")])) as run_once,
+            patch.object(research_runner.asyncio, "sleep", new_callable=AsyncMock) as sleep,
+            self.assertRaisesRegex(RuntimeError, "stop"),
+        ):
+            await research_runner.poll(coordinator, sources, index=index, interval=2)
+        self.assertEqual(run_once.await_count, 3)
+        run_once.assert_awaited_with(coordinator, sources, index=index)
+        sleep.assert_awaited_once_with(2)
+
+    def test_cli_passes_operator_index_and_poll_interval_to_runner(self):
+        from contextlib import redirect_stdout
+
+        with (
+            patch.dict("os.environ", {"AGENTDOCK_WORKER_TOKEN": "test-credential"}),
+            patch("sys.argv", ["research_runner", "--worker-id", "tester",
+                               "--index", "private.sqlite3", "--poll-interval", "2"]),
+            patch.object(research_runner, "run", new_callable=AsyncMock) as run,
+            redirect_stdout(io.StringIO()),
+        ):
+            research_runner.main()
+        run.assert_awaited_once_with("tester", "test-credential", [], 9090,
+                                     index=Path("private.sqlite3"), poll_interval=2)
+
+    async def test_transient_rpc_error_waits_and_retries(self):
+        failure = ConnectionError("disconnected")
+        with (
+            patch.object(research_runner, "run_once",
+                         AsyncMock(side_effect=[failure, ValueError("bad task")])) as run_once,
+            patch.object(research_runner.asyncio, "sleep", new_callable=AsyncMock) as sleep,
+            self.assertRaisesRegex(ValueError, "bad task"),
+        ):
+            await research_runner.poll(
+                object(), [Path("notes")], index=None, interval=2,
+                retryable=lambda error: error is failure,
+            )
+        self.assertEqual(run_once.await_count, 2)
+        sleep.assert_awaited_once_with(2)
