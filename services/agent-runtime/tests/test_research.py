@@ -236,6 +236,70 @@ class ReportVerificationTests(unittest.TestCase):
 
 
 class ResearchBatchTests(unittest.TestCase):
+    def test_jsonl_cli_round_trip_matches_default_json(self):
+        import json
+        import subprocess
+        import sys
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.txt"
+            source.write_text("Café lease.\nDurable checkpoint.\n", encoding="utf-8")
+            queries = Path(directory) / "queries.json"
+            queries.write_text(json.dumps(["café", "absent"]), encoding="utf-8")
+            report = Path(directory) / "batch.jsonl"
+            command = [sys.executable, "-B", "-m", "agentdock.research"]
+            batch = [*command, "--batch", str(queries), str(source), "--context-lines", "1"]
+            default = subprocess.run(batch, capture_output=True, text=True)
+            self.assertEqual(default.returncode, 0, default.stderr)
+            exported = subprocess.run(
+                [*batch, "--format", "jsonl", "--output", str(report)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(exported.returncode, 0, exported.stderr)
+            raw = report.read_text(encoding="utf-8")
+            self.assertTrue(raw.endswith("\n"))
+            self.assertIn("Café lease.\\nDurable checkpoint.", raw)
+            self.assertEqual([json.loads(line) for line in raw.splitlines()], json.loads(default.stdout))
+            verify = [*command, "--verify-report", str(report), str(source), "--format", "jsonl"]
+            verified = subprocess.run(verify, capture_output=True, text=True)
+            self.assertEqual(verified.returncode, 0, verified.stderr)
+            self.assertEqual(json.loads(verified.stdout), {"verified": 1})
+            source.write_text("Edited lease.\nDurable checkpoint.\n", encoding="utf-8")
+            stale = subprocess.run(verify, capture_output=True, text=True)
+            self.assertEqual(stale.returncode, 2)
+            self.assertIn("source text changed", stale.stderr)
+            unsupported = subprocess.run(
+                [*command, "lease", str(source), "--format", "jsonl"], capture_output=True, text=True,
+            )
+            self.assertEqual(unsupported.returncode, 2)
+            self.assertIn("requires --batch or --verify-report", unsupported.stderr)
+
+    def test_jsonl_verifier_rejects_malformed_or_oversized_reports(self):
+        import json
+
+        from agentdock import research
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.txt"
+            source.write_text("Lease recovery.\n", encoding="utf-8")
+            report = Path(directory) / "batch.jsonl"
+            entry, = research.build_extractive_batch(["lease"], [source])
+            record = json.dumps(entry) + "\n"
+            cases = (
+                ("", "batch report must contain"),
+                (record + "\n", "invalid JSONL record on line 2"),
+                (record + "{\n", "invalid JSONL record on line 2"),
+                (record + "[" * 2000 + "\n", "invalid JSONL record on line 2"),
+                (record + json.dumps(entry["evidence"][0]), "invalid batch report entry"),
+                (record * (research.MAX_BATCH_QUERIES + 1), "batch report must contain"),
+                (" " * (research.MAX_REPORT_BYTES + 1), "report exceeds 16 MiB"),
+            )
+            for payload, message in cases:
+                with self.subTest(message=message):
+                    report.write_text(payload, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, message):
+                        research.verify_report(report, [source], report_format="jsonl")
+
     def test_batch_reads_each_source_once_and_preserves_query_order(self):
         from unittest.mock import patch
 
@@ -253,3 +317,9 @@ class ResearchBatchTests(unittest.TestCase):
                              ["checkpoint", "lease", "absent"])
             self.assertEqual([item["evidence"][0]["start_line"] for item in results[:2]], [3, 1])
             self.assertEqual(results[2]["findings"], [])
+
+    def test_batch_rejects_unpaired_unicode_surrogates(self):
+        from agentdock.research import build_extractive_batch
+
+        with self.assertRaisesRegex(ValueError, "searchable queries"):
+            build_extractive_batch(["lease\udc80"], [])

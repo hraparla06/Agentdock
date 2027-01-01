@@ -139,6 +139,7 @@ def extractive_brief(passages: list[dict]) -> dict:
 
 def valid_batch_query(query: object) -> bool:
     return (isinstance(query, str) and len(query) <= MAX_QUERY_CHARS
+            and not any(0xD800 <= ord(char) <= 0xDFFF for char in query)
             and bool(WORDS.search(query.casefold())))
 
 
@@ -187,22 +188,41 @@ def verify_findings(findings: object, evidence: list[dict]) -> None:
         raise ValueError("report findings do not match its evidence")
 
 
-def verify_report(report: Path, sources: list[Path]) -> dict:
+def parse_jsonl_batch(payload: str) -> list:
+    lines = payload.removesuffix("\n").split("\n", MAX_BATCH_QUERIES) if payload else []
+    if not 1 <= len(lines) <= MAX_BATCH_QUERIES:
+        raise ValueError("batch report must contain 1–32 queries")
+    entries = []
+    for number, line in enumerate(lines, 1):
+        try:
+            entries.append(json.loads(line))
+        except (ValueError, RecursionError) as error:
+            raise ValueError(f"invalid JSONL record on line {number}: {error}") from error
+    return entries
+
+
+def verify_report(report: Path, sources: list[Path], *, report_format: str = "json") -> dict:
     """Compare saved evidence with explicitly approved local sources."""
     if not 1 <= len(sources) <= MAX_SOURCES:
         raise ValueError("provide 1–32 sources")
     approved = {str(path): path for path in (source.resolve() for source in sources)}
-    try:
-        payload = json.loads(read_text(report, max_bytes=MAX_REPORT_BYTES))
-    except RecursionError as error:
-        raise ValueError("report JSON is nested too deeply") from error
+    text = read_text(report, max_bytes=MAX_REPORT_BYTES)
+    if report_format == "jsonl":
+        payload = parse_jsonl_batch(text)
+    elif report_format == "json":
+        try:
+            payload = json.loads(text)
+        except RecursionError as error:
+            raise ValueError("report JSON is nested too deeply") from error
+    else:
+        raise ValueError(f"unknown report format: {report_format}")
 
     loaded = {}
-    if isinstance(payload, list) and any(
+    if report_format == "jsonl" or (isinstance(payload, list) and any(
         isinstance(entry, dict) and "source" not in entry
         and {"query", "evidence", "findings"}.intersection(entry)
         for entry in payload
-    ):
+    )):
         if not 1 <= len(payload) <= MAX_BATCH_QUERIES:
             raise ValueError("batch report must contain 1–32 queries")
         verified = 0
@@ -241,18 +261,22 @@ def main() -> None:
     mode.add_argument("--batch", action="store_true",
                       help="read queries from a JSON array and generate extractive briefs")
     mode.add_argument("--verify-report", action="store_true",
-                      help="verify a saved JSON report against the supplied sources")
+                      help="verify a saved report against the supplied sources")
     mode.add_argument("--extractive", action="store_true",
                       help="build a cited brief from verbatim source text")
     mode.add_argument("--backend", choices=("ollama", "llama.cpp"))
     parser.add_argument("--model", help="installed local model to use for a cited brief")
-    parser.add_argument("--output", type=Path, help="save JSON to a new file")
+    parser.add_argument("--format", choices=("json", "jsonl"), default="json",
+                        help="report format for batch export and verification (default: json)")
+    parser.add_argument("--output", type=Path, help="save the result to a new file")
     args = parser.parse_args()
     if bool(args.backend) != bool(args.model):
         parser.error("--backend and --model must be provided together")
+    if args.format == "jsonl" and not (args.batch or args.verify_report):
+        parser.error("--format jsonl requires --batch or --verify-report")
     try:
         if args.verify_report:
-            result = verify_report(Path(args.query), args.sources)
+            result = verify_report(Path(args.query), args.sources, report_format=args.format)
         elif args.batch:
             result = build_extractive_batch(json.loads(read_text(Path(args.query))), args.sources,
                                             limit=args.limit, context_lines=args.context_lines)
@@ -265,12 +289,15 @@ def main() -> None:
                                    context_lines=args.context_lines)
             if args.extractive:
                 result = extractive_brief(result)
-        payload = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+        if args.batch and args.format == "jsonl":
+            payload = "".join(json.dumps(entry, ensure_ascii=False) + "\n" for entry in result)
+        else:
+            payload = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
         if args.output is None:
             print(payload, end="")
         else:
             save_report(args.output, payload)
-    except (ValueError, OSError, ProviderFailure, TimeoutError) as error:
+    except (ValueError, OSError, ProviderFailure, TimeoutError, RecursionError) as error:
         parser.error(str(error))
 
 

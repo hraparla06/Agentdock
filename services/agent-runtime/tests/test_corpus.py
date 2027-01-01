@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from agentdock.corpus import build_index, search_index
+from agentdock.corpus import build_index, refresh_index, search_index
 
 
 class CorpusTests(unittest.TestCase):
@@ -87,3 +87,33 @@ class CorpusTests(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(search.returncode, 0, search.stderr)
         self.assertEqual(json.loads(search.stdout)[0]["start_line"], 4)
+
+
+    def test_refresh_replaces_changed_lines_and_keeps_other_sources(self):
+        other = self.directory / "other.txt"
+        other.write_text("Stable checkpoints.\n", encoding="utf-8")
+        build_index(self.index, [self.source, other])
+        self.source.write_text("Revised notes.\nRecovery uses fencing.\n", encoding="utf-8")
+        self.assertEqual(refresh_index(self.index, [self.source]),
+                         {"sources": 1, "passages": 2})
+        self.assertEqual(search_index(self.index, "lease"), [])
+        self.assertEqual(search_index(self.index, "checkpoints")[0]["source"],
+                         str(other.resolve()))
+        result = search_index(self.index, "fencing", context_lines=1)[0]
+        self.assertEqual((result["start_line"], result["end_line"]), (1, 2))
+
+    def test_refresh_limit_rolls_back_updates(self):
+        sources = []
+        for number in range(32):
+            path = self.directory / f"file-{number}.txt"
+            path.write_text(f"Original entry {number}.", encoding="utf-8")
+            sources.append(path)
+        build_index(self.index, sources)
+        sources[0].write_text("Uncommitted replacement.", encoding="utf-8")
+        extra = self.directory / "extra.txt"
+        extra.write_text("Overflow source.", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "exceeds 32"):
+            refresh_index(self.index, [sources[0], extra])
+        self.assertEqual(search_index(self.index, "uncommitted"), [])
+        self.assertEqual(search_index(self.index, "overflow"), [])
+        self.assertTrue(search_index(self.index, "original"))
