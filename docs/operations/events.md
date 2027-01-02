@@ -48,3 +48,14 @@ groups events by tenant and run, orders them by sequence, and reports gaps
 between observed sequence numbers. Repeated identical deliveries are counted
 once. Conflicting deliveries produce an error. A capture can begin or end
 anywhere in a run, so the report shows gaps only within the observed range.
+
+### Summarize run health
+
+```sh
+PYTHONPATH=services/agent-runtime/src python3 -m agentdock.execution_summary capture.jsonl
+```
+
+The summary lists the task states, attempts, retry and lease-expiration events,
+and sequence gaps visible in the capture. Use `--tenant ID` or `--run-id UUID`
+to focus on one workload. For a live run's current state, query the gateway
+with `agentdock.workflow_cli inspect RUN_ID`.
