@@ -71,6 +71,62 @@ class RetrievalEvalTests(unittest.TestCase):
         self.assertEqual(bad_result.returncode, 2, bad_result.stderr)
         self.assertIn("limit", bad_result.stderr)
 
+    def test_cli_quality_gate_preserves_diagnostics_on_failure(self):
+        self.write_cases(
+            {"query": "lease", "source": "notes.md", "line": 1},
+            {"query": "missing", "source": "notes.md", "line": 3},
+        )
+        command = [sys.executable, "-B", "-m", "agentdock.retrieval_eval",
+                   str(self.index), str(self.cases), "--min-recall", "0.5", "--min-mrr"]
+        result = subprocess.run([*command, "1"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["quality_gate"], {
+            "passed": False,
+            "checks": {
+                "recall_at_k": {"minimum": 0.5, "passed": True},
+                "mrr_at_k": {"minimum": 1.0, "passed": False},
+            },
+        })
+        self.assertEqual([case["rank"] for case in report["cases"]], [1, None])
+
+        result = subprocess.run([*command, "0.5"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(json.loads(result.stdout)["quality_gate"]["passed"])
+
+    def test_cli_rejects_invalid_quality_thresholds(self):
+        self.write_cases({"query": "lease", "source": "notes.md", "line": 1})
+        command = [sys.executable, "-B", "-m", "agentdock.retrieval_eval",
+                   str(self.index), str(self.cases)]
+        for flag, value in (("--min-recall", "nan"), ("--min-mrr", "inf"),
+                            ("--min-recall", "-0.1"), ("--min-mrr", "1.1"),
+                            ("--min-mrr", "high")):
+            with self.subTest(flag=flag, value=value):
+                result = subprocess.run([*command, flag, value], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(flag, result.stderr)
+                self.assertEqual(result.stdout, "")
+
+    def test_cli_compares_indexed_and_file_retrieval_on_same_cases(self):
+        source = self.directory / "notes.md"
+        source.write_text("New entry.\nLease fencing.\n", encoding="utf-8")
+        self.write_cases(
+            {"query": "lease", "source": "notes.md", "line": 1},
+            {"query": "lease", "source": "notes.md", "line": 2},
+        )
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "agentdock.retrieval_eval", str(self.index), str(self.cases),
+             "--limit", "1", "--min-mrr", "0.5", "--against-files", str(source)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual([case["rank"] for case in report["cases"]], [1, None])
+        baseline = report["file_baseline"]
+        self.assertEqual([case["rank"] for case in baseline["cases"]], [None, 1])
+        self.assertEqual(baseline["mrr_at_k"], 0.5)
+        self.assertEqual(baseline["limit"], report["limit"])
+
     def test_refresh_during_evaluation_does_not_mix_corpus_versions(self):
         import sqlite3
         from contextlib import closing

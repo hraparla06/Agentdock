@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from agentdock.corpus import build_index, refresh_index, search_index
+from agentdock.corpus import build_index, inspect_index, refresh_index, search_index
 
 
 class CorpusTests(unittest.TestCase):
@@ -88,6 +88,39 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(search.returncode, 0, search.stderr)
         self.assertEqual(json.loads(search.stdout)[0]["start_line"], 4)
 
+
+    def test_inspect_reports_sorted_inventory_from_saved_passages(self):
+        earlier = self.directory / "earlier.txt"
+        earlier.write_text("\nFirst passage.\n \nSecond passage.\n\n", encoding="utf-8")
+        blank = self.directory / "blank.txt"
+        blank.write_text(" \n", encoding="utf-8")
+        build_index(self.index, [self.source, earlier, blank])
+        earlier_path = str(earlier.resolve())
+        earlier.unlink()
+        result = inspect_index(self.index)
+        self.assertEqual(result, {
+            "schema_version": 1,
+            "source_count": 2,
+            "passage_count": 5,
+            "sources": [
+                {"source": earlier_path, "passages": 2, "start_line": 2, "end_line": 4},
+                {"source": str(self.source.resolve()), "passages": 3, "start_line": 1, "end_line": 4},
+            ],
+        })
+        command = [sys.executable, "-B", "-m", "agentdock.corpus", "inspect", str(self.index)]
+        inspect = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(inspect.returncode, 0, inspect.stderr)
+        self.assertEqual(json.loads(inspect.stdout), result)
+
+    def test_inspect_reports_empty_passage_inventory(self):
+        self.source.write_text("\n \n", encoding="utf-8")
+        build_index(self.index, [self.source])
+        self.assertEqual(inspect_index(self.index), {
+            "schema_version": 1,
+            "source_count": 0,
+            "passage_count": 0,
+            "sources": [],
+        })
 
     def test_refresh_replaces_changed_lines_and_keeps_other_sources(self):
         other = self.directory / "other.txt"

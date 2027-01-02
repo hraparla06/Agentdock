@@ -107,11 +107,32 @@ def _with_context(connection, rowid, source, line, excerpt, context_lines):
 
 @contextmanager
 def read_snapshot(index: Path):
-    """Keep searches on a single committed corpus version."""
+    """Read a single committed corpus version."""
     with closing(_connect(index, "ro")) as connection:
         connection.execute("BEGIN")
         _check_index(connection)
         yield connection
+
+
+def inspect_index(index: Path) -> dict:
+    """Return the schema version and stored passage inventory without opening source files."""
+    with read_snapshot(index) as connection:
+        rows = connection.execute("""
+            SELECT source, count(*), min(line), max(line)
+            FROM passages
+            GROUP BY source
+            ORDER BY source
+        """)
+        sources = [
+            {"source": source, "passages": count, "start_line": start, "end_line": end}
+            for source, count, start, end in rows
+        ]
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "source_count": len(sources),
+        "passage_count": sum(source["passages"] for source in sources),
+        "sources": sources,
+    }
 
 
 def search_index(index: Path, query: str, *, limit: int = 5, context_lines: int = 0) -> list[dict]:
@@ -162,6 +183,8 @@ def main() -> None:
     refresh = commands.add_parser("refresh", help="update selected sources in an existing index")
     refresh.add_argument("index", type=Path)
     refresh.add_argument("sources", nargs="+", type=Path)
+    inspect = commands.add_parser("inspect", help="show the source inventory and passage counts")
+    inspect.add_argument("index", type=Path)
     search = commands.add_parser("search", help="search a saved index")
     search.add_argument("index", type=Path)
     search.add_argument("query")
@@ -175,6 +198,8 @@ def main() -> None:
             result = build_index(args.index, args.sources)
         elif args.command == "refresh":
             result = refresh_index(args.index, args.sources)
+        elif args.command == "inspect":
+            result = inspect_index(args.index)
         else:
             result = search_index(args.index, args.query, limit=args.limit, context_lines=args.context_lines)
     except (OSError, ValueError, sqlite3.Error) as error:
