@@ -84,3 +84,43 @@ The planner accepts a JSON registration file or a bare workflow graph. It
 reports which tasks can become eligible together and shows one longest
 dependency chain by task count. The gateway validates conditions and task
 payloads when the workflow is registered.
+
+### Submit a batch from a manifest
+
+Save a JSON manifest such as `runs.json`. Register each referenced workflow
+version before submitting its runs.
+
+```json
+{
+  "schema_version": 1,
+  "runs": [
+    {
+      "workflow_id": "smoke",
+      "workflow_version": 1,
+      "idempotency_key": "diamond-batch-1",
+      "inputs": {}
+    }
+  ]
+}
+```
+
+```sh
+export PYTHONPATH=services/agent-runtime/src
+python3 -m agentdock.workflow_batch --validate-only runs.json
+python3 -m agentdock.workflow_batch runs.json
+```
+
+The batch validates every entry before submitting any run. The report includes
+the result of each submission and the command exits with status 1 if any
+submission fails. Re-run the same manifest to reuse its idempotency keys.
+
+### Compare workflow revisions before registering
+
+```sh
+PYTHONPATH=services/agent-runtime/src python3 -m agentdock.workflow_diff baseline.json candidate.json
+```
+
+The comparison reports task and dependency changes, downstream tasks that
+could be affected, and the execution waves for both revisions. It compares
+graph contents and ignores registration metadata such as the version number.
+Use `--fail-on-change` to return status 1 when the graphs differ.
