@@ -41,7 +41,7 @@ def _load_cases(path: Path) -> list:
 
 
 def evaluate(index: Path, cases_path: Path, *, limit: int = 5, context_lines: int = 0,
-             against_files: list[Path] | None = None) -> dict:
+             against_files: list[Path] | None = None, against_index: Path | None = None) -> dict:
     """Measure recall and mean reciprocal rank at the requested result limit."""
     if type(limit) is not int or not 1 <= limit <= 20:
         raise ValueError("limit must be between 1 and 20")
@@ -49,14 +49,52 @@ def evaluate(index: Path, cases_path: Path, *, limit: int = 5, context_lines: in
         raise ValueError("context lines must be between 0 and 3")
 
     cases = _load_cases(cases_path)
-    with read_snapshot(index) as connection:
-        report = _score(cases, partial(search_snapshot, connection), limit, context_lines)
+    report = _score_index(index, cases, limit, context_lines)
+    if against_index is not None:
+        baseline = report.copy() if index.samefile(against_index) else _score_index(
+            against_index, cases, limit, context_lines,
+        )
+        report["index_comparison"] = _compare_index_scores(report, baseline)
     if against_files is not None:
         documents = load_sources(against_files)
         report["file_baseline"] = _score(
             cases, partial(rank_passages, documents=documents), limit, context_lines,
         )
     return report
+
+
+def _score_index(index, cases, limit, context_lines):
+    with read_snapshot(index) as connection:
+        return _score(cases, partial(search_snapshot, connection), limit, context_lines)
+
+
+def _compare_index_scores(candidate: dict, baseline: dict) -> dict:
+    regressions = []
+    improvements = []
+    # A miss ranks below any hit at the requested cutoff.
+    miss_rank = candidate["limit"] + 1
+    for number, (candidate_case, baseline_case) in enumerate(
+        zip(candidate["cases"], baseline["cases"], strict=True), 1,
+    ):
+        candidate_rank, baseline_rank = candidate_case["rank"], baseline_case["rank"]
+        if candidate_rank == baseline_rank:
+            continue
+        change = {
+            "case": number,
+            "baseline_rank": baseline_rank,
+            "candidate_rank": candidate_rank,
+        }
+        if (candidate_rank or miss_rank) > (baseline_rank or miss_rank):
+            regressions.append(change)
+        else:
+            improvements.append(change)
+    return {
+        "baseline": baseline,
+        "recall_delta": candidate["recall_at_k"] - baseline["recall_at_k"],
+        "mrr_delta": candidate["mrr_at_k"] - baseline["mrr_at_k"],
+        "regressions": regressions,
+        "improvements": improvements,
+    }
 
 
 def _score(cases, search, limit, context_lines):
@@ -126,10 +164,16 @@ def main() -> None:
     parser.add_argument("--min-mrr", type=_minimum, help="minimum indexed MRR at the result limit (0–1)")
     parser.add_argument("--against-files", nargs="+", type=Path, metavar="SOURCE",
                         help="also score file-based retrieval over the supplied source files")
+    parser.add_argument("--against-index", type=Path, metavar="INDEX",
+                        help="compare against a previously saved corpus index")
+    parser.add_argument("--fail-on-regression", action="store_true",
+                        help="exit with status 1 if any expected passage drops in rank")
     args = parser.parse_args()
+    if args.fail_on_regression and args.against_index is None:
+        parser.error("--fail-on-regression requires --against-index")
     try:
         result = evaluate(args.index, args.cases, limit=args.limit, context_lines=args.context_lines,
-                          against_files=args.against_files)
+                          against_files=args.against_files, against_index=args.against_index)
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.error(str(error))
     thresholds = {"recall_at_k": args.min_recall, "mrr_at_k": args.min_mrr}
@@ -137,6 +181,9 @@ def main() -> None:
         metric: {"minimum": minimum, "passed": result[metric] >= minimum}
         for metric, minimum in thresholds.items() if minimum is not None
     }
+    if args.fail_on_regression:
+        regressions = result["index_comparison"]["regressions"]
+        checks["rank_regressions"] = {"count": len(regressions), "passed": not regressions}
     passed = all(check["passed"] for check in checks.values())
     if checks:
         result["quality_gate"] = {"passed": passed, "checks": checks}

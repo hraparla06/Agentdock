@@ -127,6 +127,48 @@ class RetrievalEvalTests(unittest.TestCase):
         self.assertEqual(baseline["mrr_at_k"], 0.5)
         self.assertEqual(baseline["limit"], report["limit"])
 
+    def test_cli_reports_rank_changes_and_gates_regressions_against_previous_index(self):
+        source = self.directory / "notes.md"
+        candidate = self.directory / "candidate.sqlite3"
+        source.write_text("Lease fencing.\n\nNew entry.\n", encoding="utf-8")
+        build_index(candidate, [source])
+        self.write_cases(
+            {"query": "fencing", "source": "notes.md", "line": 3},
+            {"query": "new entry", "source": "notes.md", "line": 3},
+            {"query": "lease", "source": "notes.md", "line": 1},
+            {"query": "missing", "source": "notes.md", "line": 1},
+        )
+        command = [sys.executable, "-B", "-m", "agentdock.retrieval_eval", str(candidate),
+                   str(self.cases), "--against-index", str(self.index)]
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        comparison = report["index_comparison"]
+        self.assertEqual(comparison["baseline"]["recall_at_k"], 0.5)
+        self.assertEqual(comparison["recall_delta"], 0)
+        self.assertEqual(comparison["mrr_delta"], 0.125)
+        self.assertEqual(comparison["regressions"], [
+            {"case": 1, "baseline_rank": 2, "candidate_rank": None},
+        ])
+        self.assertEqual(comparison["improvements"], [
+            {"case": 2, "baseline_rank": None, "candidate_rank": 1},
+        ])
+        gated = subprocess.run([*command, "--fail-on-regression"], capture_output=True, text=True)
+        self.assertEqual(gated.returncode, 1, gated.stderr)
+        self.assertFalse(json.loads(gated.stdout)["quality_gate"]["passed"])
+
+    def test_cli_regression_gate_requires_baseline_and_accepts_equal_ranks(self):
+        self.write_cases({"query": "lease", "source": "notes.md", "line": 1})
+        command = [sys.executable, "-B", "-m", "agentdock.retrieval_eval", str(self.index),
+                   str(self.cases), "--fail-on-regression"]
+        invalid = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(invalid.returncode, 2, invalid.stderr)
+        self.assertIn("requires --against-index", invalid.stderr)
+        same = subprocess.run([*command, "--against-index", str(self.index)],
+                              capture_output=True, text=True)
+        self.assertEqual(same.returncode, 0, same.stderr)
+        self.assertTrue(json.loads(same.stdout)["quality_gate"]["passed"])
+
     def test_refresh_during_evaluation_does_not_mix_corpus_versions(self):
         import sqlite3
         from contextlib import closing
