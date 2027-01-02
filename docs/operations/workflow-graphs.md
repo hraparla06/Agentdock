@@ -28,3 +28,32 @@ references. A false or missing condition value marks the fixture as skipped
 and supplies JSON null to downstream references. Fixtures perform no
 external actions. The definition language accepts only fixture tasks in
 this slice.
+
+## Run workflows from Python
+
+Start the gateway and fixture workers as shown above. The Python client uses
+the local HTTP API and requires no third-party packages.
+
+```sh
+PYTHONPATH=services/agent-runtime/src python3 - <<'PY'
+import json
+from pathlib import Path
+from uuid import uuid4
+
+from agentdock.workflow_client import WorkflowClient
+
+fixture = json.loads(Path("examples/fixture-diamond.json").read_text())
+client = WorkflowClient()
+client.register_workflow("python-diamond", fixture["definition"])
+run = client.submit_run(
+    "python-diamond", version=1, inputs={}, idempotency_key=uuid4().hex,
+)
+result = client.wait_for_run(run["id"], timeout=30)
+print(result["state"])
+PY
+```
+
+Keep the idempotency key when retrying the same submission. Save the run ID
+to inspect it later with `get_run` or request cancellation with `cancel_run`.
+If polling times out, the run ID is available on the `WorkflowTimeout` exception
+and the run can still be inspected.
