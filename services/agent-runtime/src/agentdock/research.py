@@ -201,28 +201,39 @@ def parse_jsonl_batch(payload: str) -> list:
     return entries
 
 
-def verify_report(report: Path, sources: list[Path], *, report_format: str = "json") -> dict:
-    """Compare saved evidence with explicitly approved local sources."""
-    if not 1 <= len(sources) <= MAX_SOURCES:
-        raise ValueError("provide 1–32 sources")
-    approved = {str(path): path for path in (source.resolve() for source in sources)}
+def read_report(report: Path, report_format: str):
     text = read_text(report, max_bytes=MAX_REPORT_BYTES)
     if report_format == "jsonl":
-        payload = parse_jsonl_batch(text)
-    elif report_format == "json":
+        return parse_jsonl_batch(text)
+    if report_format == "json":
         try:
-            payload = json.loads(text)
+            return json.loads(text)
         except RecursionError as error:
             raise ValueError("report JSON is nested too deeply") from error
-    else:
-        raise ValueError(f"unknown report format: {report_format}")
+    raise ValueError(f"unknown report format: {report_format}")
 
-    loaded = {}
-    if report_format == "jsonl" or (isinstance(payload, list) and any(
+
+def is_batch_report(payload: object) -> bool:
+    return isinstance(payload, list) and any(
         isinstance(entry, dict) and "source" not in entry
         and {"query", "evidence", "findings"}.intersection(entry)
         for entry in payload
-    )):
+    )
+
+
+def verify_report(report: Path, sources: list[Path], *, report_format: str = "json") -> dict:
+    """Compare saved evidence with explicitly approved local sources."""
+    return verify_report_payload(read_report(report, report_format), sources,
+                                 report_format=report_format)
+
+
+def verify_report_payload(payload, sources: list[Path], *, report_format: str,
+                          allow_empty: bool = False) -> dict:
+    if not 1 <= len(sources) <= MAX_SOURCES:
+        raise ValueError("provide 1–32 sources")
+    approved = {str(path): path for path in (source.resolve() for source in sources)}
+    loaded = {}
+    if report_format == "jsonl" or is_batch_report(payload):
         if not 1 <= len(payload) <= MAX_BATCH_QUERIES:
             raise ValueError("batch report must contain 1–32 queries")
         verified = 0
@@ -236,7 +247,7 @@ def verify_report(report: Path, sources: list[Path], *, report_format: str = "js
         return {"verified": verified}
 
     evidence = payload.get("evidence") if isinstance(payload, dict) else payload
-    verified = verify_evidence(evidence, approved, loaded)
+    verified = verify_evidence(evidence, approved, loaded, allow_empty=allow_empty)
     if isinstance(payload, dict) and "findings" in payload:
         verify_findings(payload["findings"], evidence)
     return {"verified": verified}

@@ -133,3 +133,18 @@ committed snapshot even when the index is refreshed concurrently.
 Add `--format jsonl` to `--batch` for one query result per line. Pass the
 same format flag to `--verify-report` to check the saved citations.
 JSON arrays remain the default batch format.
+
+Use `python3 -m agentdock.corpus inspect INDEX` to list the stored sources,
+passage counts, and indexed line ranges without reopening the original files.
+The inventory lists sources with at least one stored passage.
+
+For automated retrieval checks, add `--min-recall 0.9 --min-mrr 0.7` to
+`agentdock.retrieval_eval`. The evaluator prints its complete report and exits
+with status 1 if either target is missed. Pass `--against-files SOURCE...`
+to compare the index with file-based retrieval on the same cases.
+
+Render a saved research report as Markdown with
+`python3 -m agentdock.report_render REPORT SOURCE... --output brief.md`.
+Pass `--format jsonl` for a JSON Lines batch. The renderer checks the saved
+excerpts against the original sources and refuses stale citations. It shows
+model summaries separately from source excerpts.
