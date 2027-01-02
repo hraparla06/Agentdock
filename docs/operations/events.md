@@ -34,3 +34,17 @@ to retain database and stream volumes.
 `make test-integration` exercises rollback, a persisted retry after an
 injected publish failure, relay takeover after publish, consumer redelivery
 after a missing acknowledgement, ordering, and poison delivery.
+
+## Inspect an event capture
+
+For a local JSON Lines capture containing one v1 event envelope per line, run:
+
+```sh
+PYTHONPATH=services/agent-runtime/src python3 -m agentdock.execution_timeline capture.jsonl
+```
+
+Add `--tenant ID` and `--run-id UUID` to narrow the report. The inspector
+groups events by tenant and run, orders them by sequence, and reports gaps
+between observed sequence numbers. Repeated identical deliveries are counted
+once. Conflicting deliveries produce an error. A capture can begin or end
+anywhere in a run, so the report shows gaps only within the observed range.
