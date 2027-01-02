@@ -139,6 +139,14 @@ Run `python3 -m agentdock.corpus refresh INDEX SOURCE...` to replace passages
 for selected files without rebuilding the rest of the index. A failed refresh
 keeps the previous snapshot. The index limit applies to sources with passages.
 
+Use `sync` when you have the complete list of documents that should be
+searchable. It adds new sources, updates edited sources, and removes sources
+omitted from the list in a single transaction.
+
+```sh
+python3 -m agentdock.corpus sync corpus.sqlite3 docs/operations/worker-leases.md docs/operations/execution-recovery.md
+```
+
 Run `python3 -m agentdock.retrieval_eval INDEX CASES.json --limit 5` to measure
 recall and mean reciprocal rank against expected source lines. Cases are a
 JSON array of objects with `query`, `source`, and one-based `line` fields.
