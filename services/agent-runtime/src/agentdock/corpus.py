@@ -4,6 +4,8 @@ import argparse
 import json
 import sqlite3
 from contextlib import closing, contextmanager
+from itertools import groupby, zip_longest
+from operator import itemgetter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -38,6 +40,21 @@ def _check_index(connection: sqlite3.Connection) -> None:
         raise ValueError(f"unsupported corpus index version: {version}")
 
 
+def _source_passages(lines):
+    return ((number, line) for number, line in enumerate(lines, 1) if line.strip())
+
+
+def _insert_passages(connection, documents):
+    rows = (
+        (str(source), number, line)
+        for source, lines in documents.items()
+        for number, line in _source_passages(lines)
+    )
+    return connection.executemany(
+        "INSERT INTO passages (source, line, text) VALUES (?, ?, ?)", rows,
+    ).rowcount
+
+
 def _write_index(index: Path, documents: dict[Path, list[str]], *, create: bool, replace_all: bool = True) -> int:
     with closing(_connect(index, "rwc" if create else "rw")) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -56,15 +73,7 @@ def _write_index(index: Path, documents: dict[Path, list[str]], *, create: bool,
             else:
                 connection.executemany("DELETE FROM passages WHERE source = ?",
                                        ((str(source),) for source in documents))
-        rows = (
-            (str(source), number, line)
-            for source, lines in documents.items()
-            for number, line in enumerate(lines, 1)
-            if line.strip()
-        )
-        count = connection.executemany(
-            "INSERT INTO passages (source, line, text) VALUES (?, ?, ?)", rows,
-        ).rowcount
+        count = _insert_passages(connection, documents)
         if not replace_all:
             total, = connection.execute("SELECT count(DISTINCT source) FROM passages").fetchone()
             if total > MAX_SOURCES:
@@ -95,6 +104,42 @@ def refresh_index(index: Path, sources: list[Path]) -> dict[str, int]:
         raise ValueError("the index and sources must be different files")
     count = _write_index(index, documents, create=False, replace_all=False)
     return {"sources": len(documents), "passages": count}
+
+
+def sync_index(index: Path, sources: list[Path]) -> dict[str, int]:
+    """Reconcile the stored passages with an authoritative list of source files."""
+    documents = load_sources(sources)
+    desired = {str(source): lines for source, lines in documents.items()
+               if any(line.strip() for line in lines)}
+    with closing(_connect(index, "rw")) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        _check_index(connection)
+        if any(index.samefile(source) for source in documents):
+            raise ValueError("the index and sources must be different files")
+        existing = set()
+        updated = set()
+        with closing(connection.execute(
+            "SELECT source, line, text FROM passages ORDER BY source, line",
+        )) as stored:
+            for source, rows in groupby(stored, key=itemgetter(0)):
+                existing.add(source)
+                if source in desired:
+                    old_passages = ((line, text) for _, line, text in rows)
+                    if any(old != new for old, new
+                           in zip_longest(old_passages, _source_passages(desired[source]))):
+                        updated.add(source)
+
+        removed = existing - desired.keys()
+        added = desired.keys() - existing
+        connection.executemany("DELETE FROM passages WHERE source = ?",
+                               ((source,) for source in removed | updated))
+        _insert_passages(connection, {source: lines for source, lines in desired.items()
+                                      if source in added or source in updated})
+        passages, = connection.execute("SELECT count(*) FROM passages").fetchone()
+    return {
+        "added": len(added), "updated": len(updated), "removed": len(removed),
+        "unchanged": len(desired) - len(added) - len(updated), "passages": passages,
+    }
 
 
 def _with_context(connection, rowid, source, line, excerpt, context_lines):
@@ -218,6 +263,9 @@ def main() -> None:
     refresh = commands.add_parser("refresh", help="update selected sources in an existing index")
     refresh.add_argument("index", type=Path)
     refresh.add_argument("sources", nargs="+", type=Path)
+    sync = commands.add_parser("sync", help="update an index and remove omitted sources")
+    sync.add_argument("index", type=Path)
+    sync.add_argument("sources", nargs="+", type=Path)
     inspect = commands.add_parser("inspect", help="show the source inventory and passage counts")
     inspect.add_argument("index", type=Path)
     search = commands.add_parser("search", help="search a saved index")
@@ -242,6 +290,8 @@ def main() -> None:
             result = build_index(args.index, args.sources)
         elif args.command == "refresh":
             result = refresh_index(args.index, args.sources)
+        elif args.command == "sync":
+            result = sync_index(args.index, args.sources)
         elif args.command == "inspect":
             result = inspect_index(args.index)
         elif args.command == "brief":

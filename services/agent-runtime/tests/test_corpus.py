@@ -52,6 +52,45 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(search_index(self.index, "checkpoints")[0]["source"],
                          str(replacement.resolve()))
 
+    def test_cli_sync_updates_changed_sources_and_prunes_removed_sources(self):
+        stable = self.directory / "stable.md"
+        stable.write_text("Stable document.\n", encoding="utf-8")
+        removed = self.directory / "removed.md"
+        removed.write_text("Obsolete document.\n", encoding="utf-8")
+        build_index(self.index, [self.source, stable, removed])
+        self.source.write_text("\nLatest leases.\n", encoding="utf-8")
+        removed.unlink()
+        added = self.directory / "added.md"
+        added.write_text("New checkpoints.\n", encoding="utf-8")
+
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "agentdock.corpus", "sync", str(self.index),
+             str(self.source), str(stable), str(added)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            "added": 1, "updated": 1, "removed": 1, "unchanged": 1, "passages": 3,
+        })
+        self.assertEqual(search_index(self.index, "obsolete fencing"), [])
+        self.assertEqual(search_index(self.index, "latest")[0]["start_line"], 2)
+        self.assertEqual(search_index(self.index, "stable")[0]["source"], str(stable.resolve()))
+        self.assertEqual(search_index(self.index, "checkpoints")[0]["source"], str(added.resolve()))
+
+    def test_invalid_sync_keeps_previous_snapshot(self):
+        build_index(self.index, [self.source])
+        replacement = self.directory / "replacement.md"
+        replacement.write_text("New checkpoints.\n", encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "agentdock.corpus", "sync", str(self.index),
+             str(replacement), str(self.directory / "missing.md")],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("regular file", result.stderr)
+        self.assertEqual(search_index(self.index, "checkpoints"), [])
+        self.assertTrue(search_index(self.index, "lease"))
+
     def test_context_stops_at_blank_lines_and_suppresses_overlapping_results(self):
         build_index(self.index, [self.source])
         passages = search_index(self.index, "fencing", limit=2, context_lines=3)
