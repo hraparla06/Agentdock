@@ -124,3 +124,13 @@ The comparison reports task and dependency changes, downstream tasks that
 could be affected, and the execution waves for both revisions. It compares
 graph contents and ignores registration metadata such as the version number.
 Use `--fail-on-change` to return status 1 when the graphs differ.
+
+### Run fixture graphs locally
+
+```sh
+PYTHONPATH=services/agent-runtime/src python3 -m agentdock.workflow_fixture examples/fixture-diamond.json
+```
+
+The fixture runner evaluates dependency outputs and conditions in a JSON
+workflow without starting the gateway. Supply workflow inputs in a JSON
+object file with `--inputs INPUTS.json`.
