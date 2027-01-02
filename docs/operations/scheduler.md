@@ -34,3 +34,14 @@ In the fixed mixed-cost simulation, the tenant with weight 3 received
 75.1% of service under weighted virtual finish and 75.0% under deficit
 round robin. These are simulation results for an offered weight ratio of
 3:1.
+
+## Preview a schedule offline
+
+```sh
+PYTHONPATH=services/agent-runtime/src python3 -m agentdock.schedule_preview \
+  '30 1 * * *' America/New_York --after 2026-11-01T05:00:00Z --count 3
+```
+
+The preview evaluates five-field cron in the supplied time zone. Use the
+`--tick` and `--due` options with the schedule's misfire and overlap settings
+to see whether the scheduler would consider an occurrence eligible.
