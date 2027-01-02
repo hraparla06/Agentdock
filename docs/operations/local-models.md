@@ -153,6 +153,17 @@ JSON array of objects with `query`, `source`, and one-based `line` fields.
 Relative source paths resolve from the cases file. Each evaluation uses one
 committed snapshot even when the index is refreshed concurrently.
 
+To check a refreshed index against a saved baseline, run the same cases
+against both indexes. The report shows recall and mean reciprocal rank
+deltas and lists the cases whose ranks changed.
+
+```sh
+python3 -m agentdock.retrieval_eval candidate.sqlite3 cases.json --against-index baseline.sqlite3 --fail-on-regression
+```
+
+The command exits with status 1 if any expected result moves down or drops
+out of the result set. The JSON report is still emitted for diagnosis.
+
 ### Export batch reports as JSON Lines
 
 Add `--format jsonl` to `--batch` for one query result per line. Pass the
