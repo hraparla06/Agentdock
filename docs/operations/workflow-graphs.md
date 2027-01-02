@@ -57,3 +57,19 @@ Keep the idempotency key when retrying the same submission. Save the run ID
 to inspect it later with `get_run` or request cancellation with `cancel_run`.
 If polling times out, the run ID is available on the `WorkflowTimeout` exception
 and the run can still be inspected.
+
+### Use the command line
+
+The Python CLI wraps the same local API. Register a fixture, supply a stable
+idempotency key for the submission, then use the returned run ID to wait for
+completion.
+
+```sh
+export PYTHONPATH=services/agent-runtime/src
+python3 -m agentdock.workflow_cli register examples/fixture-diamond.json
+python3 -m agentdock.workflow_cli submit smoke --version 1 --idempotency-key diamond-cli
+python3 -m agentdock.workflow_cli wait RUN_ID --timeout 30
+```
+
+Use `inspect RUN_ID` to retrieve the current state without waiting or
+`cancel RUN_ID` to request cancellation. The CLI prints JSON on standard output.
