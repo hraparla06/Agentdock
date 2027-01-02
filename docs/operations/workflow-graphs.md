@@ -73,3 +73,14 @@ python3 -m agentdock.workflow_cli wait RUN_ID --timeout 30
 
 Use `inspect RUN_ID` to retrieve the current state without waiting or
 `cancel RUN_ID` to request cancellation. The CLI prints JSON on standard output.
+
+### Preview dependency waves offline
+
+```sh
+PYTHONPATH=services/agent-runtime/src python3 -m agentdock.workflow_plan examples/fixture-diamond.json
+```
+
+The planner accepts a JSON registration file or a bare workflow graph. It
+reports which tasks can become eligible together and shows one longest
+dependency chain by task count. The gateway validates conditions and task
+payloads when the workflow is registered.
