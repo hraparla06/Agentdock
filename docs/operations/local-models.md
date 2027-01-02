@@ -116,6 +116,23 @@ Pass a batch export to `--verify-report` with the original source paths to
 verify every brief in order. The `verified` count is the total number of
 matching evidence entries. A batch with no matches can verify with a count of zero.
 
+### Generate briefs from an index
+
+Use the saved index to generate extractive briefs with source paths and line
+ranges. Batch queries share one read snapshot, so a concurrent refresh cannot
+mix corpus versions within an export.
+
+```sh
+python3 -m agentdock.corpus brief corpus.sqlite3 'lease recovery' --output indexed-brief.json
+printf '%s\n' '["lease recovery", "worker heartbeat"]' > queries.json
+python3 -m agentdock.corpus batch corpus.sqlite3 queries.json --limit 3 --output indexed-batch.json
+```
+
+Batch input is a UTF-8 JSON array of up to 32 queries. Results follow input order,
+including repeated queries. Add `--context-lines` to include surrounding lines.
+Pass the exported JSON to `--verify-report` with the original source paths to
+check citations against the source text.
+
 ### Refresh and evaluate a corpus
 
 Run `python3 -m agentdock.corpus refresh INDEX SOURCE...` to replace passages
@@ -133,18 +150,3 @@ committed snapshot even when the index is refreshed concurrently.
 Add `--format jsonl` to `--batch` for one query result per line. Pass the
 same format flag to `--verify-report` to check the saved citations.
 JSON arrays remain the default batch format.
-
-Use `python3 -m agentdock.corpus inspect INDEX` to list the stored sources,
-passage counts, and indexed line ranges without reopening the original files.
-The inventory lists sources with at least one stored passage.
-
-For automated retrieval checks, add `--min-recall 0.9 --min-mrr 0.7` to
-`agentdock.retrieval_eval`. The evaluator prints its complete report and exits
-with status 1 if either target is missed. Pass `--against-files SOURCE...`
-to compare the index with file-based retrieval on the same cases.
-
-Render a saved research report as Markdown with
-`python3 -m agentdock.report_render REPORT SOURCE... --output brief.md`.
-Pass `--format jsonl` for a JSON Lines batch. The renderer checks the saved
-excerpts against the original sources and refuses stale citations. It shows
-model summaries separately from source excerpts.
