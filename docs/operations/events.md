@@ -59,3 +59,16 @@ The summary lists the task states, attempts, retry and lease-expiration events,
 and sequence gaps visible in the capture. Use `--tenant ID` or `--run-id UUID`
 to focus on one workload. For a live run's current state, query the gateway
 with `agentdock.workflow_cli inspect RUN_ID`.
+
+### Archive multiple captures
+
+```sh
+export PYTHONPATH=services/agent-runtime/src
+python3 -m agentdock.execution_archive import captures.sqlite3 capture.jsonl
+python3 -m agentdock.execution_archive export captures.sqlite3 --tenant TENANT --run-id RUN_UUID > run.jsonl
+python3 -m agentdock.execution_summary run.jsonl
+```
+
+Imports are transactional and deduplicate identical deliveries across captures.
+Conflicting event IDs or run sequence numbers cause the import to fail.
+Use `--after-sequence N` to resume an export after its last processed event.
