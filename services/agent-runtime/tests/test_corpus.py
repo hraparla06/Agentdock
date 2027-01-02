@@ -6,8 +6,16 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from agentdock.corpus import build_index, inspect_index, refresh_index, search_index
+from agentdock.corpus import (
+    build_index,
+    build_index_batch,
+    inspect_index,
+    read_snapshot,
+    refresh_index,
+    search_index,
+)
 
 
 class CorpusTests(unittest.TestCase):
@@ -150,3 +158,53 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(search_index(self.index, "uncommitted"), [])
         self.assertEqual(search_index(self.index, "overflow"), [])
         self.assertTrue(search_index(self.index, "original"))
+
+    def test_brief_uses_indexed_excerpts_and_does_not_replace_output(self):
+        build_index(self.index, [self.source])
+        self.source.unlink()
+        output = self.directory / "brief.json"
+        command = [sys.executable, "-B", "-m", "agentdock.corpus", "brief", str(self.index),
+                   "fencing", "--limit", "1", "--context-lines", "1", "--output", str(output)]
+        brief = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(brief.returncode, 0, brief.stderr)
+        original = output.read_bytes()
+        evidence = [{
+            "source": str(self.source.resolve()), "start_line": 3, "end_line": 4,
+            "text": "Lease fencing.\nFencing token.",
+        }]
+        self.assertEqual(json.loads(original), {
+            "findings": [{"text": evidence[0]["text"], "citation": 1}],
+            "evidence": evidence,
+        })
+        again = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(again.returncode, 0)
+        self.assertEqual(output.read_bytes(), original)
+
+    def test_batch_preserves_query_order_duplicates_and_no_matches(self):
+        build_index(self.index, [self.source])
+        queries = self.directory / "queries.json"
+        queries.write_text(json.dumps(["fencing", "unknown", "fencing"]), encoding="utf-8")
+        command = [sys.executable, "-B", "-m", "agentdock.corpus", "batch", str(self.index),
+                   str(queries), "--limit", "1"]
+        batch = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(batch.returncode, 0, batch.stderr)
+        first, second, third = json.loads(batch.stdout)
+        self.assertEqual(first["query"], "fencing")
+        self.assertEqual(len(first["evidence"]), 1)
+        self.assertEqual(first, third)
+        self.assertEqual(second, {"query": "unknown", "findings": [], "evidence": []})
+
+        for invalid in ({}, ["word"] * 33, ["!"], ["x" * 1001], ["word", None]):
+            with self.subTest(invalid=invalid):
+                queries.write_text(json.dumps(invalid), encoding="utf-8")
+                batch = subprocess.run(command, capture_output=True, text=True)
+                self.assertEqual(batch.returncode, 2)
+                self.assertIn("1–32 searchable queries", batch.stderr)
+                self.assertEqual(batch.stdout, "")
+
+    def test_batch_opens_one_read_snapshot(self):
+        build_index(self.index, [self.source])
+        with patch("agentdock.corpus.read_snapshot", wraps=read_snapshot) as read:
+            reports = build_index_batch(self.index, ["lease", "fencing"])
+        read.assert_called_once_with(self.index)
+        self.assertEqual([report["query"] for report in reports], ["lease", "fencing"])

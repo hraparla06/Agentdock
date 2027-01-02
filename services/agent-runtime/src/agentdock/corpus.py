@@ -7,7 +7,19 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .research import MAX_PASSAGE_CHARS, MAX_SOURCES, QUESTION_WORDS, WORDS, load_sources
+from .research import (
+    MAX_BATCH_QUERIES,
+    MAX_PASSAGE_CHARS,
+    MAX_QUERY_CHARS,
+    MAX_SOURCES,
+    QUESTION_WORDS,
+    WORDS,
+    extractive_brief,
+    load_sources,
+    read_text,
+    save_report,
+    valid_batch_query,
+)
 
 APPLICATION_ID = 0x41444350
 SCHEMA_VERSION = 1
@@ -174,6 +186,29 @@ def search_snapshot(connection: sqlite3.Connection, query: str, *, limit: int = 
     return results
 
 
+def build_index_brief(index: Path, query: str, *, limit: int = 5, context_lines: int = 0) -> dict:
+    """Build an extractive brief from the saved index."""
+    return extractive_brief(search_index(index, query, limit=limit, context_lines=context_lines))
+
+
+def build_index_batch(index: Path, queries: list[str], *,
+                      limit: int = 5, context_lines: int = 0) -> list[dict]:
+    """Build one extractive brief per query from a single committed snapshot."""
+    if (not isinstance(queries, list) or not 1 <= len(queries) <= MAX_BATCH_QUERIES
+            or any(not valid_batch_query(query) for query in queries)):
+        raise ValueError(
+            f"provide a JSON array of 1–{MAX_BATCH_QUERIES} searchable queries "
+            f"of up to {MAX_QUERY_CHARS} characters"
+        )
+    with read_snapshot(index) as connection:
+        return [
+            {"query": query, **extractive_brief(search_snapshot(
+                connection, query, limit=limit, context_lines=context_lines,
+            ))}
+            for query in queries
+        ]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -188,9 +223,18 @@ def main() -> None:
     search = commands.add_parser("search", help="search a saved index")
     search.add_argument("index", type=Path)
     search.add_argument("query")
-    search.add_argument("--limit", type=int, default=5)
-    search.add_argument("--context-lines", type=int, default=0,
-                        help="include up to three neighboring lines on each side")
+    brief = commands.add_parser("brief", help="build a cited brief from a saved index")
+    brief.add_argument("index", type=Path)
+    brief.add_argument("query")
+    batch = commands.add_parser("batch", help="build cited briefs for a JSON array of queries")
+    batch.add_argument("index", type=Path)
+    batch.add_argument("queries", type=Path)
+    for retrieval in (search, brief, batch):
+        retrieval.add_argument("--limit", type=int, default=5)
+        retrieval.add_argument("--context-lines", type=int, default=0,
+                               help="include up to three neighboring lines on each side")
+    for report in (brief, batch):
+        report.add_argument("--output", type=Path, help="save the result to a new file")
 
     args = parser.parse_args()
     try:
@@ -200,11 +244,21 @@ def main() -> None:
             result = refresh_index(args.index, args.sources)
         elif args.command == "inspect":
             result = inspect_index(args.index)
+        elif args.command == "brief":
+            result = build_index_brief(args.index, args.query,
+                                       limit=args.limit, context_lines=args.context_lines)
+        elif args.command == "batch":
+            result = build_index_batch(args.index, json.loads(read_text(args.queries)),
+                                       limit=args.limit, context_lines=args.context_lines)
         else:
             result = search_index(args.index, args.query, limit=args.limit, context_lines=args.context_lines)
-    except (OSError, ValueError, sqlite3.Error) as error:
+        payload = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+        if getattr(args, "output", None) is None:
+            print(payload, end="")
+        else:
+            save_report(args.output, payload)
+    except (OSError, ValueError, sqlite3.Error, RecursionError) as error:
         parser.error(str(error))
-    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
